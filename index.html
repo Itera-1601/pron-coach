@@ -331,6 +331,7 @@ const TIP_AU = {
 const SAPI = {aa:'ɑ',ae:'æ',ah:'ʌ',ao:'ɔ',aw:'aʊ',ax:'ə',ay:'aɪ',ch:'tʃ',dh:'ð',eh:'ɛ',er:'ɝ',ey:'eɪ',hh:'h',ih:'ɪ',iy:'i',jh:'dʒ',ng:'ŋ',ow:'oʊ',oy:'ɔɪ',sh:'ʃ',th:'θ',uh:'ʊ',uw:'u',y:'j',zh:'ʒ',r:'ɹ'};
 const ALIAS = {'r':'ɹ','ɝː':'ɝ','ɜː':'ɝ','iː':'i','uː':'u','ʉː':'u','ʉ':'u','ɑː':'ɑ','ɐː':'ɑ','ɔː':'ɔ','oː':'ɔ','ɡ':'g','ɜ':'ɝ','ɜr':'ɝ','ər':'ɚ','e':'eɪ','æɪ':'eɪ','ɑe':'aɪ','əʉ':'oʊ','əi':'i','o':'oʊ','ɐ':'ʌ'};
 const norm = p => { p = String(p||''); return SAPI[p.toLowerCase()] || ALIAS[p] || p; };
+const normRegion = r => String(r||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const isAU = () => cfg.accent === 'en-AU';
 const tipFor = p => (isAU() && TIP_AU[p]) || TIP[p];
 
@@ -341,6 +342,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem('pc.'+k, JSON.stringify(v)); }catch(e){} }
 };
 let cfg = Object.assign({mode:'token', tokenUrl:'', passcode:'', key:'', region:'', voice:'', accent:'en-US'}, store.get('cfg', {}));
+cfg.region = normRegion(cfg.region);
 let catId = store.get('cat', 'lr');
 let idx = store.get('idx', 0);
 CATS.find(c=>c.id==='my').s = store.get('mine', []);
@@ -429,7 +431,21 @@ function loadSdk(){
 }
 let tok = null;
 async function speechConfig(SDK){
-  if(cfg.mode==='key') return SDK.SpeechConfig.fromSubscription(cfg.key, cfg.region);
+  if(cfg.mode==='key'){
+    // Check key + region with a token request first, so a wrong key/region gives a clear message
+    if(!tok || Date.now() > tok.exp){
+      let r = null;
+      try{
+        r = await fetch(`https://${cfg.region}.api.cognitive.microsoft.com/sts/v1.0/issueToken`,
+          {method:'POST', headers:{'Ocp-Apim-Subscription-Key': cfg.key}});
+      }catch(e){ r = null; }   // network/CORS: fall back to the key directly
+      if(r && (r.status===401 || r.status===403)) throw new Error('キーが正しくないか、このリージョンのキーではありません。Azureの「キーとエンドポイント」でキー1と「場所/リージョン」を確認してください');
+      if(r && r.ok){ tok = {token: await r.text(), region: cfg.region, exp: Date.now() + 8*60*1000}; }
+      else if(!r) return SDK.SpeechConfig.fromSubscription(cfg.key, cfg.region);
+      else throw new Error(`Azureに接続できません（${r.status}）。リージョン名を確認してください`);
+    }
+    return SDK.SpeechConfig.fromAuthorizationToken(tok.token, tok.region);
+  }
   if(!tok || Date.now() > tok.exp){
     const r = await fetch(cfg.tokenUrl, {method:'POST', headers:{'x-app-passcode': cfg.passcode || ''}});
     if(!r.ok) throw new Error(`トークン取得に失敗（${r.status}）。URLとパスコードを確認してください`);
@@ -474,7 +490,9 @@ async function assess(blob, text){
         ng(new Error('音声を聞き取れませんでした。もう少し大きな声で、マイクに近づいて読んでください'));
       } else {
         const d = SDK.CancellationDetails.fromResult(res);
-        ng(new Error('採点できませんでした：' + (d.errorDetails || d.reason)));
+        const msg = String(d.errorDetails || d.reason);
+        const hint = /1006|1007|401|Unable to contact/i.test(msg) ? '（キーかリージョンが違う可能性が高いです。設定の「接続テスト」で確認してください）' : '';
+        ng(new Error('採点できませんでした：' + msg + hint));
       }
     }, err=>{ reco.close(); ng(new Error(String(err))); });
   });
@@ -665,7 +683,7 @@ function openSettings(){
 }
 function readForm(){
   return {mode:$('mode').value, tokenUrl:$('tokenUrl').value.trim(), passcode:$('passcode').value,
-          key:$('key').value.trim(), region:$('region').value.trim().toLowerCase(), voice:$('voiceSel').value, accent:$('accentSel').value};
+          key:$('key').value.trim(), region:normRegion($('region').value), voice:$('voiceSel').value, accent:$('accentSel').value};
 }
 function syncMode(){ const k = $('mode').value==='key'; $('fsKey').classList.toggle('hidden',!k); $('fsToken').classList.toggle('hidden',k); }
 $('mode').onchange = syncMode;
@@ -676,7 +694,7 @@ $('btnSave').onclick = ()=>{ const a = cfg.accent; cfg = readForm(); tok = null;
 $('btnTest').onclick = async ()=>{
   const prev = cfg; cfg = readForm(); tok = null;
   $('testMsg').textContent = '確認中…';
-  try{ const SDK = await loadSdk(); await speechConfig(SDK); $('testMsg').textContent = cfg.mode==='key' ? 'SDKの読み込みOK（キーは最初の採点で確認されます）' : 'トークン取得OK。採点できる状態です。'; }
+  try{ const SDK = await loadSdk(); await speechConfig(SDK); $('testMsg').textContent = tok ? 'キーとリージョンOK。採点できる状態です。' : '事前確認はできませんでした（最初の採点で確認されます）'; }
   catch(e){ $('testMsg').textContent = e.message; cfg = prev; }
 };
 $('btnClearHist').onclick = ()=>{ store.set('hist', []); $('weak').innerHTML = '<p class="muted">履歴を消しました。</p>'; $('histInfo').textContent=''; };
