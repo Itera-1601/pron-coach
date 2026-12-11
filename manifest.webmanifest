@@ -1,0 +1,15 @@
+{
+  "name": "Pron Coach",
+  "short_name": "Pron Coach",
+  "description": "アメリカ英語の発音を採点して直し方を表示する練習アプリ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101418",
+  "theme_color": "#101418",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

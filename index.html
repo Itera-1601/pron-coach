@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pron Coach</title>
+<meta name="description" content="アメリカ英語の短文を音読して、Azureで発音を採点し、直し方を日本語で表示する練習アプリ">
+<meta name="theme-color" content="#101418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pron Coach">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm coach, clinical precision
+   IDEA: a phonetics lab report card for one sentence
+   PICTURE: the sentence itself, words marked like a marked-up script
+   COLOUR/TYPE: white, ink #101418, yellow #ffd84a highlight, red #e4002b errors; Manrope + Noto Sans JP
+   LAYOUT: one column, sentence card -> record -> report */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--sub:light-dark(#5b6570,#9aa5b1);--line:light-dark(#e4e7eb,#2a3138);--card:light-dark(#f6f7f9,#181e24);--hi:#ffd84a;--bad:#e4002b;--ok:light-dark(#1d7a46,#5fd08f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:680px;margin:0 auto;padding:0 16px 48px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card);font-weight:700}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.muted{color:var(--sub);font-size:14px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 8px}
+header h1{font-size:22px;margin:0;font-weight:800;letter-spacing:-.01em}
+header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4px}
+.hd{display:flex;gap:8px;align-items:center}
+.acc{display:flex;background:var(--card);border-radius:12px;padding:3px}
+.acc button{min-height:38px;padding:0 12px;font-size:14px;background:none;border-radius:9px}
+.acc button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;scrollbar-width:none}
+.cats button{flex:none;min-height:36px;font-size:14px;border-radius:999px;padding:0 14px}
+.cats button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <h1><span>Pron</span> Coach</h1>
+  <div class="hd">
+    <div class="acc" id="acc" role="group" aria-label="発音の種類">
+      <button data-a="en-US" aria-pressed="true">US</button>
+      <button data-a="en-AU" aria-pressed="false">AU</button>
+    </div>
+    <button id="btnSettings" aria-label="設定">設定</button>
+  </div>
+</header>
+<div id="setupNote" class="muted hidden" style="padding:10px 12px;border:1px dashed var(--line);border-radius:12px;margin-bottom:8px">
+  Azureの接続がまだです。「設定」から接続するか、下の「デモ結果を見る」で画面を試せます。
+</div>
+<nav class="cats" id="cats" aria-label="練習カテゴリ"></nav>
+
+<style>
+.card{background:var(--card);border-radius:20px;padding:20px}
+.focus{font-size:13px;color:var(--sub);margin-bottom:6px}
+.sentence{font-size:clamp(24px,6vw,32px);line-height:1.25;font-weight:800;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
+.ja{color:var(--sub);font-size:15px;margin:0 0 16px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1 1 auto}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ctl button{padding:0 4px;background:var(--bg);white-space:nowrap;font-size:15px}
+#customBox textarea{width:100%;min-height:88px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;margin:8px 0}
+</style>
+<section class="card" aria-label="練習文">
+  <div class="focus" id="focus"></div>
+  <p class="sentence" id="sentence"></p>
+  <p class="ja" id="ja"></p>
+  <div class="ctl">
+    <button id="btnPlay">お手本</button>
+    <button id="btnSlow">ゆっくり</button>
+    <button id="btnPrev" aria-label="前の文">前へ</button>
+    <button id="btnNext" aria-label="次の文">次へ</button>
+  </div>
+  <div id="customBox" class="hidden">
+    <textarea id="customText" placeholder="練習したい英文を入力（1〜2文がおすすめ）"></textarea>
+    <button id="btnUseCustom" style="width:100%">この文で練習する</button>
+  </div>
+</section>
+
+<style>
+.rec{display:flex;flex-direction:column;align-items:center;gap:10px;padding:28px 0 8px}
+#btnRec{width:96px;height:96px;border-radius:50%;background:var(--bad);color:#fff;font-size:15px;box-shadow:0 6px 20px rgb(228 0 43/.3);transition:transform .15s}
+#btnRec.on{animation:pulse 1.2s infinite;background:#101418;color:var(--hi)}
+#btnRec:disabled{opacity:.5}
+@keyframes pulse{50%{transform:scale(1.06)}}
+#recStatus{min-height:24px;text-align:center}
+</style>
+<section class="rec">
+  <button id="btnRec">録音</button>
+  <div id="recStatus" class="muted">ボタンを押して、文を読み終えたらもう一度押す</div>
+  <button id="btnDemo" class="hidden" style="min-height:36px;font-size:14px">デモ結果を見る</button>
+</section>
+
+<style>
+#report{margin-top:16px}
+.total{display:flex;align-items:baseline;gap:12px;margin:8px 0 12px}
+.total b{font-size:56px;line-height:1;font-weight:800;background:var(--hi);color:#101418;padding:4px 10px;border-radius:8px}
+.bars{display:grid;gap:8px;margin-bottom:20px}
+.bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;font-size:14px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar i s{display:block;height:100%;background:var(--ink);text-decoration:none}
+.bar span:last-child{text-align:right;font-weight:700}
+.words{font-size:22px;line-height:2;font-weight:700;margin:4px 0 6px}
+.w{border:0;background:none;padding:0 2px;min-height:0;font-size:inherit;border-radius:4px;border-bottom:3px solid transparent}
+.w.mid{border-bottom-color:var(--hi)}
+.w.bad{border-bottom-color:var(--bad)}
+.w.omit{color:var(--sub);text-decoration:line-through}
+.w.sel{background:var(--hi);color:#101418}
+.legend{font-size:13px;color:var(--sub);margin-bottom:16px}
+h2{font-size:18px;margin:24px 0 10px;font-weight:800}
+.tips{display:grid;gap:10px}
+.tip{border-left:4px solid var(--bad);padding:10px 14px;background:var(--card);border-radius:0 12px 12px 0}
+.tip.minor{border-left-color:var(--hi)}
+.tip h3{margin:0 0 4px;font-size:16px}
+.tip p{margin:0;font-size:15px}
+.phon{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ph{padding:4px 10px;border-radius:8px;background:var(--card);font-size:15px}
+.ph.bad{background:var(--bad);color:#fff}
+.ph.mid{background:var(--hi);color:#101418}
+</style>
+<section id="report" class="hidden" aria-live="polite">
+  <div class="total"><b id="tTotal">–</b><span class="muted">総合スコア / 100</span></div>
+  <div class="bars" id="bars"></div>
+  <div class="words" id="words"></div>
+  <div class="legend">黄色の下線＝惜しい ／ 赤の下線＝要練習 ／ 取り消し線＝読み飛ばし。単語をタップすると音ごとの点数が出ます。</div>
+  <div id="wordDetail"></div>
+  <h2>直すポイント</h2>
+  <div class="tips" id="tips"></div>
+  <div class="row" style="margin-top:16px">
+    <button id="btnMine">自分の声を再生</button>
+    <button id="btnCopy">結果をコピー（Claudeに相談）</button>
+  </div>
+  <div id="copyMsg" class="muted" style="margin-top:6px"></div>
+</section>
+
+<style>
+.weak{display:grid;gap:8px}
+.weak div{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.weak b{font-size:18px}
+.weak span:last-child{text-align:right;font-weight:700}
+</style>
+<section>
+  <h2>苦手な音ランキング</h2>
+  <div class="weak" id="weak"><p class="muted">練習を重ねると、点数の低い音がここに出ます（同じ音が3回以上出たら集計）。</p></div>
+  <p class="muted" id="histInfo"></p>
+</section>
+
+<style>
+dialog{border:0;border-radius:20px;padding:20px;width:min(92vw,520px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog label{display:block;font-size:14px;font-weight:700;margin:14px 0 4px}
+dialog input,dialog select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:16px}
+dialog fieldset{border:1px solid var(--line);border-radius:12px;margin:12px 0 0;padding:4px 12px 12px}
+</style>
+<dialog id="dlg">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h2 style="margin:0">設定</h2>
+    <button id="btnClose" aria-label="閉じる">閉じる</button>
+  </div>
+  <label for="mode">接続方法</label>
+  <select id="mode">
+    <option value="token">トークン用URL（Lambda経由・推奨）</option>
+    <option value="key">キーを直接入力（自分の端末だけで使う場合）</option>
+  </select>
+  <fieldset id="fsToken">
+    <label for="tokenUrl">トークン用URL</label>
+    <input id="tokenUrl" type="url" placeholder="https://xxxx.lambda-url.ap-southeast-2.on.aws/" autocomplete="off">
+    <label for="passcode">パスコード</label>
+    <input id="passcode" type="password" autocomplete="off" placeholder="Lambdaに設定したAPP_PASSCODE">
+  </fieldset>
+  <fieldset id="fsKey" class="hidden">
+    <label for="key">Azure Speech キー</label>
+    <input id="key" type="password" autocomplete="off">
+    <label for="region">リージョン</label>
+    <input id="region" placeholder="australiaeast" autocomplete="off">
+    <p class="muted">キーはこの端末のブラウザにだけ保存されます。</p>
+  </fieldset>
+  <label for="accentSel">発音の種類</label>
+  <select id="accentSel">
+    <option value="en-US">アメリカ英語（音＋抑揚を採点）</option>
+    <option value="en-AU">オーストラリア英語（音のみ・抑揚は採点なし）</option>
+  </select>
+  <label for="voiceSel">お手本の声</label>
+  <select id="voiceSel"></select>
+  <div class="row" style="margin-top:20px">
+    <button id="btnTest">接続テスト</button>
+    <button id="btnSave" style="background:var(--ink);color:var(--bg)">保存して閉じる</button>
+  </div>
+  <p id="testMsg" class="muted"></p>
+  <button id="btnClearHist" style="margin-top:8px;font-size:14px;min-height:36px">練習履歴を消す</button>
+</dialog>
+
+</div>
+
+<script>
+{
+// ---------- data ----------
+const CATS = [
+  {id:'lr', name:'L と R', s:[
+    ['Larry rarely reads long letters.','ラリーは長い手紙をめったに読まない。'],
+    ['The light is right on the road.','ライトはちょうど道の上にある。'],
+    ['Please collect the correct glass.','正しいグラスを集めてください。']]},
+  {id:'th', name:'TH', s:[
+    ['I think these three things are great.','この3つはすごくいいと思う。'],
+    ['Thank you for the birthday party.','誕生日パーティーをありがとう。'],
+    ['My brother is over there with them.','兄は向こうで彼らと一緒にいる。']]},
+  {id:'vb', name:'V・B・F', s:[
+    ['Very few people have visited the village.','その村を訪れた人はとても少ない。'],
+    ['I believe the van is above the bridge.','バンは橋の上にあると思う。'],
+    ['Have a fun Friday with your friends.','友達と楽しい金曜日を。']]},
+  {id:'vw', name:'母音 æ ʌ ɑ', s:[
+    ['The cat ran back to the hut.','猫は小屋に走って戻った。'],
+    ['I love my mother’s hot coffee.','母の熱いコーヒーが大好き。'],
+    ['Can you come and catch the bus?','バスに乗りに来られる？']]},
+  {id:'er', name:'R の母音', s:[
+    ['The girl at the bird shop works hard.','鳥屋の女の子はよく働く。'],
+    ['Her first word was water.','彼女の最初の言葉は「水」だった。'],
+    ['Our car is parked near the corner.','車は角の近くに停めてある。']]},
+  {id:'lk', name:'つながる音', s:[
+    ['Check it out.','見てみて。'],
+    ['I got a lot of water.','水をたくさんもらった。'],
+    ['What are you going to do about it?','それ、どうするつもり？']]},
+  {id:'in', name:'イントネーション', s:[
+    ['Are you coming to the party tonight?','今夜のパーティー来る？'],
+    ['Where did you put my keys?','私の鍵どこに置いた？'],
+    ['I wanted coffee, but they only had tea.','コーヒーが欲しかったけど、紅茶しかなかった。']]},
+  {id:'wk', name:'仕事', s:[
+    ['Could you send me the details by Friday?','金曜までに詳細を送ってもらえますか？'],
+    ['I’ll take a look and get back to you.','確認して折り返します。'],
+    ['Let’s schedule a quick call tomorrow.','明日ちょっと通話の予定を入れましょう。']]},
+  {id:'my', name:'自分の文', s:[]}
+];
+
+// Tips per expected phoneme (IPA as returned by Azure en-US; aliases folded in norm())
+const TIP = {
+  'ɹ':['R','唇を少し丸め、舌先をどこにも付けずに奥へ引く。「ウ」を軽く前に付ける感覚で「(ウ)ラ」。'],
+  'l':['L','舌先を上の前歯の裏の歯ぐきにしっかり付けたまま声を出す。語末のLは舌を付けて「ウ」に近い暗い音。'],
+  'θ':['TH（無声）','舌先を上の前歯に軽く当て、すき間から息だけを出す。「ス」にしない。'],
+  'ð':['TH（有声）','舌先を前歯に当てたまま声を出して震わせる。「ザ」「ダ」にしない。'],
+  'v':['V','上の前歯を下唇に軽く乗せ、声を出しながら震わせる。両唇を閉じる「ブ」にしない。'],
+  'f':['F','上の前歯を下唇に当てて息を出す。日本語の「フ」（両唇）より摩擦を強く。'],
+  'b':['B','両唇をしっかり閉じてから破裂させる。'],
+  'w':['W','唇を強くすぼめてから開く。「ウッ」と構えてから次の母音へ。'],
+  'j':['Y','舌の中央を上あごに近づけて「イ」の構えから次の母音へ。'],
+  'h':['H','息だけで出す。のどを締めすぎない。'],
+  's':['S','舌先を歯ぐきに近づけ、細く鋭い息。「シ」にならないよう唇を横に引く。'],
+  'z':['Z','Sの口で声を出す。「ズ」と母音を付けない。'],
+  'ʃ':['SH','唇を前に突き出して丸め、「シュッ」と息を出す。'],
+  'ʒ':['ZH','SHの口のまま声を出す（vision の s）。'],
+  'tʃ':['CH','唇を突き出して「チュ」と破裂させる。'],
+  'dʒ':['J','唇を突き出して「ヂュ」。'],
+  't':['T','舌先を歯ぐきに付けて破裂。母音にはさまれると軽く弾いて「ラ」に近い音（water → ワラ）になる。'],
+  'd':['D','舌先を歯ぐきに付けて破裂。語末は母音を付けない。'],
+  'k':['K','舌の奥を上あごに付けて破裂。語末は「ク」と母音を付けない。'],
+  'g':['G','舌の奥で破裂させて声を出す。'],
+  'p':['P','両唇を閉じて強めに破裂させる。'],
+  'm':['M','唇を閉じたまま鼻に響かせる。語末でも唇をきちんと閉じる。'],
+  'n':['N','舌先を歯ぐきに付けたまま鼻に響かせる。日本語の「ン」で終わらせない。'],
+  'ŋ':['NG','舌の奥を上あごに付けて鼻へ。最後に「グ」を付けない。'],
+  'i':['長い イー','唇を横に強く引いて、緊張させた長い「イー」。'],
+  'ɪ':['短い イ','力を抜いた短い音。「イ」と「エ」の中間。'],
+  'eɪ':['エイ','「エ」から「イ」へ滑らかに動かす。「エー」と伸ばさない。'],
+  'ɛ':['エ','口を日本語の「エ」より少し大きく開ける。'],
+  'æ':['æ（cat の a）','「エ」の口の形のまま、あごを大きく下げて「ア」。口角を横に引く。'],
+  'ɑ':['ɑ（hot の o）','口を縦に大きく開け、のどの奥から明るい「アー」。'],
+  'ʌ':['ʌ（cup の u）','口を小さめに開け、力を抜いて短く「ア」。お腹を軽く押されたような音。'],
+  'ɔ':['ɔ（thought）','唇を少し丸めて縦に開け「オー」寄りの「アー」。'],
+  'oʊ':['オウ','「オー」と伸ばさず、唇をすぼめながら「オウ」。'],
+  'ʊ':['短い ウ','唇を軽く丸め、力を抜いた短い「ウ」（book, good）。'],
+  'u':['長い ウー','唇を強くすぼめて突き出す「ウー」。'],
+  'ə':['あいまい母音','口も舌も力を抜いて弱く短く「ア」。はっきり発音しすぎない。'],
+  'ɚ':['弱い R 母音','力を抜いたまま舌を奥へ引いてこもった「ァ」（water の -er）。'],
+  'ɝ':['ɝ（bird の ir）','舌を奥に引いて丸め、口はあまり開けずに「アー」をこもらせる。「アー」にしない。'],
+  'aɪ':['アイ','「ア」を強く、「イ」は軽く添える。'],
+  'aʊ':['アウ','「ア」から唇を丸めて「ウ」へ。'],
+  'ɔɪ':['オイ','唇を丸めた「オ」から「イ」へ。']
+};
+const PAIR = {
+  'ɹ>l':'Rが「L」になっています。舌先を上あごに付けないのがポイント。唇を丸めて舌を奥に引く。',
+  'l>ɹ':'Lが「R」っぽくなっています。舌先を歯ぐきにしっかり付けてから声を出す。',
+  'θ>s':'THが「S」になっています。舌先を前歯の間から少し出して息を通す。',
+  'θ>t':'THが「T」になっています。舌で破裂させず、前歯との隙間から息を流し続ける。',
+  'ð>z':'THが「Z」になっています。舌先を前歯に当てたまま声を出す。',
+  'ð>d':'THが「D」になっています。舌を歯ぐきではなく前歯に当てる。',
+  'v>b':'Vが「B」になっています。唇を閉じず、上の前歯を下唇に乗せて震わせる。',
+  'f>h':'Fが「H/フ」になっています。上の前歯を下唇にしっかり当てる。',
+  'æ>ɛ':'æが「エ」になっています。あごをもっと下げる。',
+  'æ>ʌ':'æが短い「ア」になっています。口角を横に引いて「エ」の口から開ける。',
+  'ʌ>ɑ':'ʌが大きく開きすぎています。口を小さめにして短く力を抜く。',
+  'ɑ>ʌ':'ɑの口が小さすぎます。縦に大きく開ける。',
+  'ɑ>oʊ':'ɑが「オ」になっています。唇を丸めず縦に開けて「アー」。',
+  'i>ɪ':'長い「イー」が短くなっています。唇を横に引いて緊張させる。',
+  'ɪ>i':'短い ɪ が「イー」になっています。力を抜いて短く。',
+  'u>ʊ':'長い「ウー」が弱くなっています。唇をもっと突き出す。',
+  'ʊ>u':'短い ʊ に力が入りすぎています。力を抜いて短く。',
+  'ɝ>ɑ':'bird の母音が「アー」になっています。舌を奥へ引いてこもらせる。',
+  'ɚ>ə':'語末の -er が「ア」になっています。最後に舌を軽く奥へ引く。',
+  's>ʃ':'Sが「シ」になっています。唇を横に引き、舌先を歯ぐきに近づける。',
+  'ŋ>n':'NGが「N」になっています。舌先ではなく舌の奥を上げる。',
+  'w>u':'Wが弱く「ウ」になっています。唇を強くすぼめてから開く。'
+};
+// Australian English: same consonants, different vowels; R after a vowel is silent.
+const TIP_AU = {
+  'ɹ':['R','語頭や母音の前のRだけ発音する。唇を丸めて舌を奥へ引き、舌先はどこにも付けない。car, water の R は発音しない。'],
+  'ɝ':['ɜː（bird の ir）','Rは発音しない。唇を少し横に引き、口を半開きにして長めの「アー」と「ウー」の中間。'],
+  'ɚ':['弱い -er','Rは発音せず、力を抜いた短い「ア」で終える（water → ウォーター）。'],
+  'ɑ':['ɐː（car の a）','Rは発音しない。口を大きめに開けて、明るい長い「アー」。'],
+  'ɔ':['oː（thought）','唇をしっかり丸めて長い「オー」。'],
+  'ɒ':['ɒ（hot の o）','唇を軽く丸め、短い「オ」。アメリカ英語の「ア」にしない。'],
+  'ʌ':['ɐ（cup の u）','口を大きめに開けて、短く鋭い「ア」。'],
+  'eɪ':['æɪ（day の ay）','「エイ」ではなく「アイ」寄りに。口を大きめに開けて始める（day → ダイに近い）。'],
+  'aɪ':['ɑe（my の y）','「ア」を奥寄りにして「オイ」に少し近い「アイ」。'],
+  'oʊ':['əʉ（go の o）','「オウ」ではなく、口を丸めずに始めて「アウ」寄りに（no → ナウに近い）。'],
+  'i':['əi（see の ee）','「イー」の始めを少しあいまいにして「ゥイー」のように動かす。'],
+  'u':['ʉː（food の oo）','唇を丸めつつ舌を前寄りにした「ウー」。日本語の「ユー」に少し近い。'],
+  'aʊ':['æɔ（now の ow）','「エ」寄りの「ア」から「オ」へ。']
+};
+const SAPI = {aa:'ɑ',ae:'æ',ah:'ʌ',ao:'ɔ',aw:'aʊ',ax:'ə',ay:'aɪ',ch:'tʃ',dh:'ð',eh:'ɛ',er:'ɝ',ey:'eɪ',hh:'h',ih:'ɪ',iy:'i',jh:'dʒ',ng:'ŋ',ow:'oʊ',oy:'ɔɪ',sh:'ʃ',th:'θ',uh:'ʊ',uw:'u',y:'j',zh:'ʒ',r:'ɹ'};
+const ALIAS = {'r':'ɹ','ɝː':'ɝ','ɜː':'ɝ','iː':'i','uː':'u','ʉː':'u','ʉ':'u','ɑː':'ɑ','ɐː':'ɑ','ɔː':'ɔ','oː':'ɔ','ɡ':'g','ɜ':'ɝ','ɜr':'ɝ','ər':'ɚ','e':'eɪ','æɪ':'eɪ','ɑe':'aɪ','əʉ':'oʊ','əi':'i','o':'oʊ','ɐ':'ʌ'};
+const norm = p => { p = String(p||''); return SAPI[p.toLowerCase()] || ALIAS[p] || p; };
+const isAU = () => cfg.accent === 'en-AU';
+const tipFor = p => (isAU() && TIP_AU[p]) || TIP[p];
+
+// ---------- state ----------
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('pc.'+k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('pc.'+k, JSON.stringify(v)); }catch(e){} }
+};
+let cfg = Object.assign({mode:'token', tokenUrl:'', passcode:'', key:'', region:'', voice:'', accent:'en-US'}, store.get('cfg', {}));
+let catId = store.get('cat', 'lr');
+let idx = store.get('idx', 0);
+CATS.find(c=>c.id==='my').s = store.get('mine', []);
+let last = null, mineUrl = null, rec = null, chunks = [], recTimer = null;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cat = () => CATS.find(c=>c.id===catId) || CATS[0];
+const cur = () => cat().s[idx] || null;
+const configured = () => cfg.mode==='key' ? !!(cfg.key && cfg.region) : !!cfg.tokenUrl;
+
+// ---------- sentence UI ----------
+function renderCats(){
+  $('cats').innerHTML = CATS.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===catId}">${esc(c.name)}</button>`).join('');
+}
+function renderSentence(){
+  const c = cat();
+  if(idx >= c.s.length) idx = 0;
+  const s = cur();
+  $('customBox').classList.toggle('hidden', c.id!=='my');
+  const acc = isAU() ? 'オーストラリア英語' : 'アメリカ英語';
+  $('focus').textContent = (c.id==='my' ? `自分の文（${c.s.length}件）` : `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`) + `　・${acc}`;
+  document.querySelectorAll('#acc button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.a===cfg.accent)));
+  $('sentence').textContent = s ? s[0] : '下に英文を入力してください';
+  $('ja').textContent = s ? (s[1] || '') : '';
+  $('btnRec').disabled = !s;
+  $('setupNote').classList.toggle('hidden', configured());
+  $('btnDemo').classList.toggle('hidden', configured());
+}
+$('cats').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-c]'); if(!b) return;
+  catId = b.dataset.c; idx = 0; store.set('cat', catId); store.set('idx', 0);
+  renderCats(); renderSentence(); hideReport();
+});
+function step(d){ const n = cat().s.length; if(!n) return; idx = (idx + d + n) % n; store.set('idx', idx); renderSentence(); hideReport(); }
+$('btnPrev').onclick = ()=>step(-1);
+$('btnNext').onclick = ()=>step(1);
+$('btnUseCustom').onclick = ()=>{
+  const t = $('customText').value.trim().replace(/\s+/g,' ');
+  if(!t) return;
+  const my = CATS.find(c=>c.id==='my');
+  my.s = [[t,''], ...my.s.filter(x=>x[0]!==t)].slice(0,30);
+  store.set('mine', my.s); idx = 0; store.set('idx',0); $('customText').value='';
+  renderSentence(); hideReport();
+};
+
+$('acc').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-a]'); if(!b || b.dataset.a===cfg.accent) return;
+  cfg.accent = b.dataset.a; store.set('cfg', cfg);
+  renderSentence(); hideReport(); renderWeak(); fillVoices();
+});
+
+// ---------- model voice (browser TTS) ----------
+function voices(lang){
+  const re = new RegExp('^' + (lang || cfg.accent).replace('-','[-_]'), 'i');
+  return ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter(v=>re.test(v.lang));
+}
+function fillVoices(){
+  const vs = voices($('accentSel') && $('dlg').open ? $('accentSel').value : cfg.accent);
+  $('voiceSel').innerHTML = vs.length ? vs.map(v=>`<option ${v.name===cfg.voice?'selected':''}>${esc(v.name)}</option>`).join('') : '<option value="">標準の英語音声</option>';
+}
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
+function speak(rate){
+  const s = cur(); if(!s || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(s[0]);
+  u.lang = cfg.accent; u.rate = rate;
+  const v = voices().find(v=>v.name===cfg.voice) || voices()[0];
+  if(v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+$('btnPlay').onclick = ()=>speak(1);
+$('btnSlow').onclick = ()=>speak(0.7);
+
+// ---------- Azure ----------
+let sdkP = null;
+function loadSdk(){
+  if(window.SpeechSDK) return Promise.resolve(window.SpeechSDK);
+  sdkP = sdkP || new Promise((ok, ng)=>{
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.52.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js';
+    sc.onload = ()=>ok(window.SpeechSDK);
+    sc.onerror = ()=>{ sdkP = null; ng(new Error('Azure SDKを読み込めませんでした（通信を確認）')); };
+    document.head.appendChild(sc);
+  });
+  return sdkP;
+}
+let tok = null;
+async function speechConfig(SDK){
+  if(cfg.mode==='key') return SDK.SpeechConfig.fromSubscription(cfg.key, cfg.region);
+  if(!tok || Date.now() > tok.exp){
+    const r = await fetch(cfg.tokenUrl, {method:'POST', headers:{'x-app-passcode': cfg.passcode || ''}});
+    if(!r.ok) throw new Error(`トークン取得に失敗（${r.status}）。URLとパスコードを確認してください`);
+    const j = await r.json();
+    tok = {token:j.token, region:j.region, exp: Date.now() + 8*60*1000};
+  }
+  return SDK.SpeechConfig.fromAuthorizationToken(tok.token, tok.region);
+}
+async function toPcm16k(blob){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ac = new AC();
+  const dec = await ac.decodeAudioData(await blob.arrayBuffer());
+  ac.close && ac.close();
+  const off = new OfflineAudioContext(1, Math.ceil(dec.duration*16000)+8000, 16000);
+  const src = off.createBufferSource(); src.buffer = dec; src.connect(off.destination); src.start();
+  const f = (await off.startRendering()).getChannelData(0);
+  const out = new Int16Array(f.length);
+  for(let i=0;i<f.length;i++){ const x = Math.max(-1, Math.min(1, f[i])); out[i] = x<0 ? x*0x8000 : x*0x7fff; }
+  return out.buffer;
+}
+async function assess(blob, text){
+  const SDK = await loadSdk();
+  const sc = await speechConfig(SDK);
+  sc.speechRecognitionLanguage = cfg.accent;
+  const pcm = await toPcm16k(blob);
+  const ps = SDK.AudioInputStream.createPushStream(SDK.AudioStreamFormat.getWaveFormatPCM(16000,16,1));
+  ps.write(pcm); ps.close();
+  const reco = new SDK.SpeechRecognizer(sc, SDK.AudioConfig.fromStreamInput(ps));
+  const pa = new SDK.PronunciationAssessmentConfig(text, SDK.PronunciationAssessmentGradingSystem.HundredMark, SDK.PronunciationAssessmentGranularity.Phoneme, true);
+  pa.phonemeAlphabet = 'IPA';
+  if(!isAU()){            // prosody and "what you actually said" are en-US only
+    pa.enableProsodyAssessment = true;
+    pa.nbestPhonemeCount = 3;
+  }
+  pa.applyTo(reco);
+  return new Promise((ok, ng)=>{
+    reco.recognizeOnceAsync(res=>{
+      reco.close();
+      if(res.reason === SDK.ResultReason.RecognizedSpeech){
+        ok(JSON.parse(res.properties.getProperty(SDK.PropertyId.SpeechServiceResponse_JsonResult)));
+      } else if(res.reason === SDK.ResultReason.NoMatch){
+        ng(new Error('音声を聞き取れませんでした。もう少し大きな声で、マイクに近づいて読んでください'));
+      } else {
+        const d = SDK.CancellationDetails.fromResult(res);
+        ng(new Error('採点できませんでした：' + (d.errorDetails || d.reason)));
+      }
+    }, err=>{ reco.close(); ng(new Error(String(err))); });
+  });
+}
+
+// ---------- recording ----------
+async function startRec(){
+  if(!configured()){ openSettings(); return; }
+  let stream;
+  try{ stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}}); }
+  catch(e){ status('マイクを使えません。ブラウザのマイク許可を確認してください'); return; }
+  chunks = [];
+  rec = new MediaRecorder(stream);
+  rec.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data); };
+  rec.onstop = onStop;
+  rec.start();
+  $('btnRec').classList.add('on'); $('btnRec').textContent = '停止';
+  status('録音中… 読み終えたら「停止」');
+  recTimer = setTimeout(stopRec, 20000);
+}
+function stopRec(){
+  clearTimeout(recTimer);
+  if(rec && rec.state !== 'inactive'){ rec.stop(); rec.stream.getTracks().forEach(t=>t.stop()); }
+  $('btnRec').classList.remove('on'); $('btnRec').textContent = '録音';
+}
+async function onStop(){
+  const blob = new Blob(chunks, {type: rec.mimeType || 'audio/mp4'});
+  if(mineUrl) URL.revokeObjectURL(mineUrl);
+  mineUrl = URL.createObjectURL(blob);
+  const s = cur();
+  $('btnRec').disabled = true; status('採点中…');
+  try{
+    const json = await assess(blob, s[0]);
+    show(parse(json, s[0]));
+    status('');
+  }catch(e){ status(e.message); }
+  $('btnRec').disabled = false;
+}
+$('btnRec').onclick = ()=> (rec && rec.state==='recording') ? stopRec() : startRec();
+const status = t => $('recStatus').textContent = t;
+
+// ---------- analysis ----------
+function parse(json, text){
+  const nb = (json.NBest || [])[0] || {};
+  const pa = nb.PronunciationAssessment || {};
+  const words = (nb.Words || []).map(w=>{
+    const a = w.PronunciationAssessment || {};
+    const pros = (a.Feedback && a.Feedback.Prosody) || {};
+    return {
+      w: w.Word, score: a.AccuracyScore ?? 0, err: a.ErrorType || 'None',
+      brk: ((pros.Break||{}).ErrorTypes||[]).filter(x=>x!=='None'),
+      mono: ((pros.Intonation||{}).ErrorTypes||[]).includes('Monotone'),
+      ph: (w.Phonemes||[]).map(p=>{
+        const pp = p.PronunciationAssessment || {};
+        const nbp = pp.NBestPhonemes || [];
+        const exp = norm(p.Phoneme);
+        const heard = nbp[0] ? norm(nbp[0].Phoneme) : exp;
+        return {p: exp, score: pp.AccuracyScore ?? 0, heard: heard!==exp ? heard : null};
+      })
+    };
+  });
+  return {text, total: pa.PronScore ?? 0, acc: pa.AccuracyScore ?? 0, flu: pa.FluencyScore ?? 0,
+          pros: pa.ProsodyScore, comp: pa.CompletenessScore ?? 0, words, said: nb.Display || json.DisplayText || ''};
+}
+const cls = s => s >= 80 ? '' : s >= 60 ? 'mid' : 'bad';
+
+function buildTips(r){
+  const out = [], seen = new Set();
+  const bad = [];
+  r.words.forEach(w=>w.ph.forEach(p=>{ if(p.score < 60) bad.push({...p, w:w.w}); }));
+  bad.sort((a,b)=>a.score-b.score);
+  for(const p of bad){
+    const key = p.heard ? `${p.p}>${p.heard}` : p.p;
+    if(seen.has(key)) continue; seen.add(key);
+    const t = tipFor(p.p);
+    const head = `${p.w} の「${t ? t[0] : p.p}」 /${p.p}/ … ${Math.round(p.score)}点`;
+    const body = (p.heard && PAIR[key]) ? PAIR[key] : (p.heard ? `/${p.heard}/ に聞こえています。` : '') + (t ? t[1] : 'お手本をゆっくり再生して、口の形をまねてみましょう。');
+    out.push({head, body, minor:false});
+    if(out.length >= 4) break;
+  }
+  const omit = r.words.filter(w=>w.err==='Omission').map(w=>w.w);
+  if(omit.length) out.push({head:`読み飛ばし：${omit.join(', ')}`, body:'小さな単語（a, the, to など）も弱くていいので、口の形だけでも作って音にしましょう。', minor:true});
+  const ins = r.words.filter(w=>w.err==='Insertion').map(w=>w.w);
+  if(ins.length) out.push({head:`余計な語：${ins.join(', ')}`, body:'語末の子音のあとに「ウ」「オ」などの母音が付くと、別の語として認識されることがあります。子音で止めましょう。', minor:true});
+  const brk = r.words.filter(w=>w.brk.includes('UnexpectedBreak')).map(w=>w.w);
+  if(brk.length) out.push({head:`不自然な区切り：${brk.join(', ')} の前`, body:'単語ごとに切らず、意味のカタマリ（主語＋動詞など）はつなげて一息で。', minor:true});
+  const miss = r.words.filter(w=>w.brk.includes('MissingBreak')).map(w=>w.w);
+  if(miss.length) out.push({head:`区切りが足りない：${miss.join(', ')} の後`, body:'カンマや文の切れ目では、ほんの少し間を取りましょう。', minor:true});
+  if(r.words.some(w=>w.mono) || (r.pros != null && r.pros < 60)) out.push({head:'抑揚が平坦', body:'大事な単語（名詞・動詞・形容詞）を高く・長く・強く、a や the は低く短く。Yes/No疑問文は最後を上げ、Wh疑問文は最後を下げます。お手本の上下をまねてみましょう。', minor:true});
+  if(!out.length) out.push({head:'とても良いです', body:'大きな問題は見つかりませんでした。次の文へ進むか、もっと速く読んでみましょう。', minor:true});
+  return out;
+}
+
+function show(r){
+  last = r;
+  $('report').classList.remove('hidden');
+  $('tTotal').textContent = Math.round(r.total);
+  const bars = [['正確さ',r.acc],['流暢さ',r.flu],['抑揚',r.pros],['完成度',r.comp]].filter(b=>b[1]!=null);
+  $('bars').innerHTML = bars.map(([n,v])=>`<div class="bar"><span>${n}</span><i><s style="width:${Math.max(2,Math.min(100,v))}%"></s></i><span>${Math.round(v)}</span></div>`).join('');
+  $('words').innerHTML = r.words.map((w,i)=>`<button class="w ${w.err==='Omission'?'omit':cls(w.score)}" data-i="${i}">${esc(w.w)}</button>`).join(' ');
+  $('wordDetail').innerHTML = '';
+  $('tips').innerHTML = buildTips(r).map(t=>`<div class="tip ${t.minor?'minor':''}"><h3>${esc(t.head)}</h3><p>${esc(t.body)}</p></div>`).join('');
+  $('btnMine').disabled = !mineUrl;
+  $('copyMsg').textContent = '';
+  saveHist(r);
+  renderWeak();
+  $('report').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function hideReport(){ $('report').classList.add('hidden'); last = null; }
+$('words').addEventListener('click', e=>{
+  const b = e.target.closest('.w'); if(!b || !last) return;
+  document.querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
+  b.classList.add('sel');
+  const w = last.words[+b.dataset.i];
+  $('wordDetail').innerHTML = `<div class="phon">${w.ph.map(p=>`<span class="ph ${cls(p.score)}">/${esc(p.p)}/ ${Math.round(p.score)}${p.heard?` → /${esc(p.heard)}/`:''}</span>`).join('')}</div>`
+    + (w.ph.length ? '' : '<p class="muted">この単語は音ごとの点数がありません。</p>');
+});
+
+// ---------- playback & copy ----------
+$('btnMine').onclick = ()=>{ if(mineUrl) new Audio(mineUrl).play().catch(()=>{}); };
+function copyText(r){
+  const lines = [
+    `Azureの発音評価（${isAU()?'オーストラリア英語 en-AU':'アメリカ英語 en-US'}）の結果です。日本語話者の学習者として、優先度の高い順に3つまで、どの音を・口や舌をどう動かして直すかを具体的に教えてください。練習用の短い単語や文も添えてください。`,
+    '', `お手本の文: ${r.text}`, `認識された文: ${r.said}`,
+    `総合 ${Math.round(r.total)} / 正確さ ${Math.round(r.acc)} / 流暢さ ${Math.round(r.flu)} / 抑揚 ${r.pros!=null?Math.round(r.pros):'-'} / 完成度 ${Math.round(r.comp)}`,
+    '', '単語ごと（80点未満のみ）:'
+  ];
+  r.words.filter(w=>w.score<80 || w.err!=='None' || w.brk.length || w.mono).forEach(w=>{
+    const ph = w.ph.filter(p=>p.score<80).map(p=>`/${p.p}/ ${Math.round(p.score)}${p.heard?`→/${p.heard}/`:''}`).join(', ');
+    const extra = [w.err!=='None'?w.err:'', ...w.brk, w.mono?'Monotone':''].filter(Boolean).join(', ');
+    lines.push(`- ${w.w} (${Math.round(w.score)})${ph?' '+ph:''}${extra?' ['+extra+']':''}`);
+  });
+  return lines.join('\n');
+}
+$('btnCopy').onclick = async ()=>{
+  if(!last) return;
+  const t = copyText(last);
+  try{ await navigator.clipboard.writeText(t); $('copyMsg').textContent = 'コピーしました。Claudeのチャットに貼り付けてください。'; }
+  catch(e){
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); $('copyMsg').textContent = 'コピーしました。'; }catch(_){ $('copyMsg').textContent = 'コピーできませんでした。'; }
+    ta.remove();
+  }
+};
+
+// ---------- history ----------
+function saveHist(r){
+  if(r.demo) return;
+  const h = store.get('hist', []);
+  h.push({t: Date.now(), a: cfg.accent, s: r.text, total: Math.round(r.total), ph: r.words.flatMap(w=>w.ph.map(p=>[p.p, Math.round(p.score)]))});
+  store.set('hist', h.slice(-300));
+}
+function renderWeak(){
+  const h = store.get('hist', []).filter(a=>(a.a||'en-US')===cfg.accent).slice(-60);
+  const agg = {};
+  h.forEach(a=>a.ph.forEach(([p,s])=>{ (agg[p] = agg[p] || []).push(s); }));
+  $('weak').innerHTML = '<p class="muted">練習を重ねると、点数の低い音がここに出ます（同じ音が3回以上出たら集計）。</p>';
+  const rows = Object.entries(agg).filter(([,v])=>v.length>=3)
+    .map(([p,v])=>[p, v.reduce((a,b)=>a+b,0)/v.length, v.length]).sort((a,b)=>a[1]-b[1]).slice(0,5);
+  $('histInfo').textContent = h.length ? `${isAU()?'オーストラリア英語':'アメリカ英語'}・直近${h.length}回の練習から集計` : '';
+  if(!rows.length) return;
+  $('weak').innerHTML = rows.map(([p,avg,n])=>`<div><b>/${esc(p)}/</b><span>${esc(tipFor(p)?tipFor(p)[0]:'')}<span class="muted">（${n}回）</span></span><span>${Math.round(avg)}</span></div>`).join('');
+}
+
+// ---------- demo ----------
+$('btnDemo').onclick = ()=>{
+  const au = isAU();
+  const P = (p,s,h)=>{ if(au) h = null; return {Phoneme:p, PronunciationAssessment:{AccuracyScore:s, NBestPhonemes: h?[{Phoneme:h,Score:70},{Phoneme:p,Score:20}]:[{Phoneme:p,Score:95}]}}; };
+  const W = (w,s,ph,extra={})=>({Word:w, PronunciationAssessment:{AccuracyScore:s, ErrorType:extra.err||'None', Feedback:{Prosody:{Break:{ErrorTypes:extra.brk||['None']}, Intonation:{ErrorTypes:extra.mono&&!au?['Monotone']:[]}}}}, Phonemes:ph});
+  const json = {NBest:[{Display:'I sink these three things are great.', PronunciationAssessment:{PronScore:68, AccuracyScore:64, FluencyScore:81, ProsodyScore: au ? undefined : 58, CompletenessScore:100}, Words:[
+    W('I',95,[P('aɪ',95)]), W('think',41,[P('θ',22,'s'),P('ɪ',80),P('ŋ',70),P('k',90)]),
+    W('these',55,[P('ð',38,'z'),P('i',75),P('z',88)]), W('three',47,[P('θ',30,'s'),P('ɹ',45,'l'),P('i',85)]),
+    W('things',62,[P('θ',50,'t'),P('ɪ',85),P('ŋ',80),P('z',75)],{brk:['UnexpectedBreak']}),
+    W('are',88,[P('ɑ',85),P('ɹ',90)]), W('great',66,[P('g',90),P('ɹ',58,'l'),P(au?'ey':'eɪ',au?48:90),P('t',85)],{mono:true})]}]};
+  const s = cur();
+  const r = parse(json, s ? s[0] : 'I think these three things are great.');
+  r.demo = true;
+  show(r);
+  status('これはデモ用の結果です（採点はしていません）');
+};
+
+// ---------- settings ----------
+function openSettings(){
+  $('mode').value = cfg.mode; $('accentSel').value = cfg.accent; $('tokenUrl').value = cfg.tokenUrl; $('passcode').value = cfg.passcode;
+  $('key').value = cfg.key; $('region').value = cfg.region; $('testMsg').textContent = '';
+  syncMode(); fillVoices();
+  $('dlg').showModal();
+}
+function readForm(){
+  return {mode:$('mode').value, tokenUrl:$('tokenUrl').value.trim(), passcode:$('passcode').value,
+          key:$('key').value.trim(), region:$('region').value.trim().toLowerCase(), voice:$('voiceSel').value, accent:$('accentSel').value};
+}
+function syncMode(){ const k = $('mode').value==='key'; $('fsKey').classList.toggle('hidden',!k); $('fsToken').classList.toggle('hidden',k); }
+$('mode').onchange = syncMode;
+$('accentSel').onchange = fillVoices;
+$('btnSettings').onclick = openSettings;
+$('btnClose').onclick = ()=>$('dlg').close();
+$('btnSave').onclick = ()=>{ const a = cfg.accent; cfg = readForm(); tok = null; store.set('cfg', cfg); $('dlg').close(); renderSentence(); if(a!==cfg.accent){ hideReport(); renderWeak(); } };
+$('btnTest').onclick = async ()=>{
+  const prev = cfg; cfg = readForm(); tok = null;
+  $('testMsg').textContent = '確認中…';
+  try{ const SDK = await loadSdk(); await speechConfig(SDK); $('testMsg').textContent = cfg.mode==='key' ? 'SDKの読み込みOK（キーは最初の採点で確認されます）' : 'トークン取得OK。採点できる状態です。'; }
+  catch(e){ $('testMsg').textContent = e.message; cfg = prev; }
+};
+$('btnClearHist').onclick = ()=>{ store.set('hist', []); $('weak').innerHTML = '<p class="muted">履歴を消しました。</p>'; $('histInfo').textContent=''; };
+
+// ---------- boot ----------
+renderCats(); renderSentence(); renderWeak();
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
