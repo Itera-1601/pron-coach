@@ -1,6 +1,6 @@
 // Pron Coach service worker: app shell + Azure SDK cached for fast start.
 // Scoring itself always needs the network.
-const CACHE = 'pron-coach-v3';
+const CACHE = 'pron-coach-v4';
 const SDK = 'https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.52.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 

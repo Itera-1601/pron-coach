@@ -72,7 +72,7 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
 .row button{flex:1 1 auto}
 .ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .ctl button{padding:0 4px;background:var(--bg);white-space:nowrap;font-size:15px}
-#customBox textarea{width:100%;min-height:88px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;margin:8px 0}
+#customBox textarea,#diaryText{width:100%;min-height:88px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);font-size:16px;margin:8px 0}
 </style>
 <section class="card" aria-label="練習文">
   <div class="focus" id="focus"></div>
@@ -88,6 +88,13 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
     <textarea id="customText" placeholder="練習したい英文を入力（1〜2文がおすすめ）"></textarea>
     <button id="btnUseCustom" style="width:100%">この文で練習する</button>
   </div>
+  <details id="diaryBox" class="hidden" style="margin-top:12px">
+    <summary class="muted" style="cursor:pointer;min-height:32px">日記カードを更新する</summary>
+    <p class="muted" style="margin:8px 0 0">独り言日記カードの「発音練習用にコピー」を押して、ここに貼り付けてください。1行に「英文 | 日本語」。</p>
+    <textarea id="diaryText" placeholder="I'd love to go back there. | また行きたいな"></textarea>
+    <button id="btnDiary" style="width:100%">貼り付けた文で更新</button>
+    <p id="diaryMsg" class="muted" style="margin:6px 0 0"></p>
+  </details>
 </section>
 
 <style>
@@ -241,8 +248,11 @@ const CATS = [
     ['Could you send me the details by Friday?','金曜までに詳細を送ってもらえますか？'],
     ['I’ll take a look and get back to you.','確認して折り返します。'],
     ['Let’s schedule a quick call tomorrow.','明日ちょっと通話の予定を入れましょう。']]},
+  {id:'dy', name:'日記カード', s:[]},
   {id:'my', name:'自分の文', s:[]}
 ];
+// Sentences from the 独り言日記カード artifact (37 cards as of 2026-12-11); refreshed by pasting
+const DIARY_SEED = [["I thought it would take about seven hours.", "7時間くらいかかると思ってた"], ["I didn't need any of it in the end.", "結局、全然必要なかった"], ["This one was way harder than the other one.", "こっちの方がずっときつかった"], ["After that, we got to the campsite and went to the beach.", "そのあとキャンプ場に着いて、ビーチに行った"], ["It felt like we were flying over the ocean.", "海の上を飛んでいるみたいだった"], ["There were so many of them.", "すごくたくさんいた"], ["First, we walked around the city.", "まず、街をぶらぶら歩いた"], ["I wanted to buy some tea, but I decided not to.", "紅茶を買いたかったけど、やめておいた"], ["It suddenly started raining.", "急に雨が降り出した"], ["We walked along the beach for about 40 minutes.", "海沿いを40分くらい歩いた"], ["We went to the chemist and got some medicine.", "薬局に行って薬を買った"], ["The beach was so beautiful, and the water was really blue.", "ビーチはすごく綺麗で、海が真っ青だった"], ["I've never bought anything on Black Friday.", "Black Friday で何かを買ったことは一度もない"], ["If I buy something, I'll use an AI chatbot.", "もし何か買うなら、AIチャットボットを使う"], ["At first, we couldn't find any koalas.", "最初はコアラが全然見つからなかった"], ["Most of them were sleeping, but some were awake and eating leaves.", "ほとんどは寝てたけど、何匹かは起きて葉っぱを食べてた"], ["It was cold, so I wore a jacket, but I was still cold.", "寒かったからジャケットを着たけど、それでも寒かった"], ["It was such a beautiful place.", "すごく綺麗な場所だった"], ["I forgot what we ate, but it was really good.", "何を食べたか忘れたけど、すごく美味しかった"], ["I'd love to go back there.", "また行きたいな"], ["My wife gave up, but I made it to the top by myself.", "妻は諦めたけど、私は一人で頂上まで行けた"], ["It wasn't hard for us at first, but then it got really steep.", "最初は私たちには難しくなかったけど、そのあとすごく急になった"], ["We had lunch there and had a rest.", "そこでお昼を食べて、ちょっと休憩した"], ["We decided to go to another campsite.", "別のキャンプ場に行くことにした"], ["My wife found a really clean campsite.", "妻が綺麗なキャンプ場を見つけてくれた"], ["I'm really grateful to my wife.", "妻には本当に感謝してる"], ["At first we were going to go to Hobart, but we changed our minds.", "最初はホバートに行くつもりだったけど、気が変わった"], ["I'll tell you more about it later.", "これについては、あとで詳しく話すね"], ["They were a bit expensive, but they tasted really good.", "ちょっと高かったけど、すごく美味しかった"], ["I've wanted to go there for a long time.", "ずっと前からそこに行きたかった"], ["Three of them really stuck with me.", "その中でも3つが特に印象に残った"], ["I don't know what it's called, but it's a machine that collects sounds.", "名前は分からないけど、音を集める機械なんだ"], ["The bridge was built about 200 years ago.", "その橋は200年くらい前に造られた"], ["I think it's amazing that we can still use it.", "今でも使えるなんてすごいと思う"], ["I'm not very good at driving, but I've been getting more confident recently.", "運転はあまり得意じゃないけど、最近自信がついてきた"], ["It won't be free anymore from next April.", "来年4月からはもう無料じゃなくなる"], ["We're going to go fishing tomorrow.", "明日は釣りに行く予定"]];
 
 // Tips per expected phoneme (IPA as returned by Azure en-US; aliases folded in norm())
 const TIP = {
@@ -346,6 +356,7 @@ cfg.region = normRegion(cfg.region);
 let catId = store.get('cat', 'lr');
 let idx = store.get('idx', 0);
 CATS.find(c=>c.id==='my').s = store.get('mine', []);
+CATS.find(c=>c.id==='dy').s = store.get('diary', DIARY_SEED);
 let last = null, mineUrl = null, rec = null, chunks = [], recTimer = null;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -362,6 +373,7 @@ function renderSentence(){
   if(idx >= c.s.length) idx = 0;
   const s = cur();
   $('customBox').classList.toggle('hidden', c.id!=='my');
+  $('diaryBox').classList.toggle('hidden', c.id!=='dy');
   const acc = isAU() ? 'オーストラリア英語' : 'アメリカ英語';
   $('focus').textContent = (c.id==='my' ? `自分の文（${c.s.length}件）` : `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`) + `　・${acc}`;
   document.querySelectorAll('#acc button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.a===cfg.accent)));
@@ -379,6 +391,21 @@ $('cats').addEventListener('click', e=>{
 function step(d){ const n = cat().s.length; if(!n) return; idx = (idx + d + n) % n; store.set('idx', idx); renderSentence(); hideReport(); }
 $('btnPrev').onclick = ()=>step(-1);
 $('btnNext').onclick = ()=>step(1);
+$('btnDiary').onclick = ()=>{
+  const rows = $('diaryText').value.split(/\r?\n/).map(l=>{
+    const parts = l.split(/\s*\|\s*|\t/);
+    return [(parts[0]||'').trim().replace(/\s+/g,' '), (parts.slice(1).join(' ')||'').trim()];
+  }).filter(r=>/[A-Za-z]/.test(r[0]));
+  if(!rows.length){ $('diaryMsg').textContent = '英文が見つかりませんでした。'; return; }
+  const dy = CATS.find(c=>c.id==='dy');
+  const have = new Set(dy.s.map(r=>r[0]));
+  const added = rows.filter(r=>!have.has(r[0])).length;
+  const pasted = new Set(rows.map(r=>r[0]));
+  dy.s = [...rows, ...dy.s.filter(r=>!pasted.has(r[0]))];
+  store.set('diary', dy.s); $('diaryText').value = '';
+  $('diaryMsg').textContent = `${dy.s.length}文になりました（新しい文 ${added}件）。`;
+  idx = Math.max(0, dy.s.findIndex(r=>!have.has(r[0]))); store.set('idx', idx); renderSentence(); hideReport();
+};
 $('btnUseCustom').onclick = ()=>{
   const t = $('customText').value.trim().replace(/\s+/g,' ');
   if(!t) return;
