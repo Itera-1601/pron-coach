@@ -15,8 +15,10 @@ const texts = [
   ...data.levels.flatMap(l => pick(l.s, [0, 7, 15, 24])),
   ...data.themes.filter(t => ['lr', 'th', 'vw', 'er'].includes(t.id)).map(t => t.s[0][0]),
 ];
+const LANG = process.env.ASSESS_LANG || 'en-US';
+const NATIVE = { 'en-US': 'en-US-AndrewNeural', 'en-AU': 'en-AU-WilliamNeural' };
 const SPEAKERS = [
-  { id: 'native', lang: 'en-US', voice: 'en-US-AndrewNeural' },
+  { id: 'native', lang: LANG, voice: NATIVE[LANG] },
   { id: 'katakana', lang: 'ja-JP', voice: 'ja-JP-KeitaNeural' },
 ];
 
@@ -42,9 +44,9 @@ async function tts(sp, text) {
 
 async function assess(wav, text, prosody) {
   const cfg = { ReferenceText: text, GradingSystem: 'HundredMark', Granularity: 'Phoneme', Dimension: 'Comprehensive',
-    EnableMiscue: true, PhonemeAlphabet: 'IPA', NBestPhonemeCount: 3, ...(prosody ? { EnableProsodyAssessment: true } : {}) };
+    EnableMiscue: true, PhonemeAlphabet: 'IPA', ...(LANG === 'en-US' ? { NBestPhonemeCount: 3 } : {}), ...(prosody ? { EnableProsodyAssessment: true } : {}) };
   const res = await retry(() => fetch(
-    `https://${REGION}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed`, {
+    `https://${REGION}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${LANG}&format=detailed`, {
       method: 'POST',
       headers: { 'Ocp-Apim-Subscription-Key': KEY, 'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
         'Pronunciation-Assessment': Buffer.from(JSON.stringify(cfg)).toString('base64'), Accept: 'application/json' },
@@ -53,7 +55,8 @@ async function assess(wav, text, prosody) {
   return res.json();
 }
 
-let prosodyOk = true;
+let prosodyOk = LANG === 'en-US';
+let rawShown = 0;
 for (const text of texts) {
   for (const sp of SPEAKERS) {
     const wav = await tts(sp, text);
@@ -63,6 +66,7 @@ for (const text of texts) {
     catch (e) { if (!prosodyOk) throw e; prosodyOk = false; console.log('prosody not accepted over REST, retrying without'); j = await assess(wav, text, false); }
     await sleep(3500);
     const nb = (j.NBest || [])[0] || {};
+    if (rawShown++ < 2) console.log('RAW ' + JSON.stringify((nb.Words || []).slice(0, 2)));
     const pa = nb.PronunciationAssessment || nb;
     const words = (nb.Words || []).map(w => {
       const a = w.PronunciationAssessment || w;
@@ -70,7 +74,7 @@ for (const text of texts) {
         ph: (w.Phonemes || []).map(p => { const pp = p.PronunciationAssessment || p; const nbp = (pp.NBestPhonemes || [])[0];
           return [p.Phoneme, pp.AccuracyScore, nbp && nbp.Phoneme !== p.Phoneme ? nbp.Phoneme : null]; }) };
     });
-    console.log('CALIB ' + JSON.stringify({ sp: sp.id, text, said: nb.Display || j.DisplayText, status: j.RecognitionStatus,
+    console.log('CALIB ' + JSON.stringify({ lang: LANG, sp: sp.id, text, said: nb.Display || j.DisplayText, status: j.RecognitionStatus,
       pron: pa.PronScore, acc: pa.AccuracyScore, flu: pa.FluencyScore, comp: pa.CompletenessScore, pros: pa.ProsodyScore, words }));
   }
 }
