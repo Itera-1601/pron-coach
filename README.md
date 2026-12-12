@@ -27,7 +27,7 @@
 2. 端末に保存した音声（自分の文や、あとから貼り付けた日記カード。初回だけAzureで作成）
 3. どちらもないときはスマホの読み上げ
 
-声：US = en-US-AvaNeural、AU = en-AU-NatashaNeural。「ゆっくり」は0.75倍速再生。
+声（男性）：US = en-US-AndrewNeural、AU = en-AU-WilliamNeural。「ゆっくり」は0.75倍速再生。
 
 `sentences.json` を編集してpushすると、ワークフロー「Make model audio」が新しい文の音声だけを作って `audio/` にコミットします。必要なSecrets：`AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION`。手動実行は Actions →「Make model audio」→「Run workflow」。
 

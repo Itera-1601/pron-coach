@@ -219,7 +219,7 @@ dialog fieldset{border:1px solid var(--line);border-radius:12px;margin:12px 0 0;
 // Practice sentences come from sentences.json (also the source for the pre-made audio files)
 let CATS = [{id:'dy', name:'日記カード', s:[]}, {id:'my', name:'自分の文', s:[]}];
 let DIARY_SEED = [];
-const VOICE = {'en-US':'en-US-AvaNeural', 'en-AU':'en-AU-NatashaNeural'};
+const VOICE = {'en-US':'en-US-AndrewNeural', 'en-AU':'en-AU-WilliamNeural'};
 const PASS = 80, CLEAR = 24;   // a sentence passes at 80 points; a level is cleared at 24 of 30
 
 // Tips per expected phoneme (IPA as returned by Azure en-US; aliases folded in norm())
@@ -437,7 +437,7 @@ async function prepAudio(){
   if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url);
   ready = {key:k, url:null};
   if(audioIdx[k]){ ready.url = 'audio/' + audioIdx[k]; return; }
-  const blob = await idbGet(k);
+  const blob = await idbGet(VOICE[cfg.accent] + '|' + s[0]);
   if(blob && ready.key === k) ready.url = URL.createObjectURL(blob);
 }
 async function synth(text){
@@ -468,7 +468,7 @@ async function playModel(rate){
     status('お手本の音声を作成中…（この文は次から保存済みの音声を使います）');
     try{
       const blob = await synth(s[0]);
-      await idbPut(k, blob);
+      await idbPut(VOICE[cfg.accent] + '|' + s[0], blob);
       if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url);
       ready = {key:k, url:URL.createObjectURL(blob)};
       status('');

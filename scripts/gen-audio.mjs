@@ -4,7 +4,7 @@
 //
 // audio/index.json maps "en-US|<sentence>" -> "<hash>.mp3" (the app looks sentences up by this key).
 
-import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, access, readdir, unlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 
 const KEY = process.env.AZURE_SPEECH_KEY;
@@ -12,7 +12,7 @@ const REGION = (process.env.AZURE_SPEECH_REGION || '').toLowerCase().replace(/[^
 if (!KEY || !REGION) { console.error('AZURE_SPEECH_KEY / AZURE_SPEECH_REGION are not set'); process.exit(1); }
 
 // Keep in step with VOICE in index.html
-const VOICE = { 'en-US': 'en-US-AvaNeural', 'en-AU': 'en-AU-NatashaNeural' };
+const VOICE = { 'en-US': 'en-US-AndrewNeural', 'en-AU': 'en-AU-WilliamNeural' };
 const GAP_MS = 3500;          // free tier allows only a few requests a minute; stay well under
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const xml = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
@@ -78,6 +78,11 @@ try {
   }
 } finally {
   // Save progress even if a later request failed, so the next run continues from here
+  // Drop entries for sentences that were removed, and files no entry points to (e.g. an old voice)
+  const wanted = new Set(Object.keys(VOICE).flatMap(l => texts.map(t => `${l}|${t}`)));
+  for (const k of Object.keys(index)) if (!wanted.has(k)) delete index[k];
+  const used = new Set(Object.values(index));
+  for (const f of await readdir('audio')) if (f.endsWith('.mp3') && !used.has(f)) await unlink(`audio/${f}`);
   const sorted = Object.fromEntries(Object.entries(index).sort(([a], [b]) => a.localeCompare(b)));
   await writeFile('audio/index.json', JSON.stringify(sorted, null, 0) + '\n');
   console.log(`made ${made} file(s)`);
