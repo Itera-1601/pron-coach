@@ -15,12 +15,30 @@
 - フィードバック：アプリ内の日本語解説（無料）。詳しく知りたいときは「結果をコピー」でClaudeに貼る
 - 履歴：端末のブラウザに保存（苦手な音ランキング）
 
+## レベル練習
+
+- 2語・3語・4語・5語の例文が各30文（`sentences.json` の `levels`）
+- 1文の総合スコアが **80点以上で合格**。30文中 **24文合格でクリア**（次の語数へ）
+- 合格状況はUS / AUそれぞれ端末に保存。テーマのボタンに「合格数/30」が出る
+
+## お手本音声
+
+1. `audio/` の作成済みMP3（GitHub Actionsが `sentences.json` から作る）
+2. 端末に保存した音声（自分の文や、あとから貼り付けた日記カード。初回だけAzureで作成）
+3. どちらもないときはスマホの読み上げ
+
+声：US = en-US-AvaNeural、AU = en-AU-NatashaNeural。「ゆっくり」は0.75倍速再生。
+
+`sentences.json` を編集してpushすると、ワークフロー「Make model audio」が新しい文の音声だけを作って `audio/` にコミットします。必要なSecrets：`AZURE_SPEECH_KEY` / `AZURE_SPEECH_REGION`。手動実行は Actions →「Make model audio」→「Run workflow」。
+
 ## ファイル
 
 | ファイル | 役割 |
 |---|---|
 | `index.html` | アプリ本体（HTML/CSS/JS 1枚） |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | ホーム画面追加・キャッシュ用 |
+| `sentences.json` | 練習文（レベル・テーマ・日記カード） |
+| `scripts/gen-audio.mjs`, `.github/workflows/audio.yml` | お手本音声の作成 |
 | `lambda/index.mjs` | Azureキーを隠して一時トークンだけ返すLambda |
 
 ## セットアップ

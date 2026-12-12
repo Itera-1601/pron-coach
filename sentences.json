@@ -1,0 +1,805 @@
+{
+ "note": "Source of practice sentences. Editing this file regenerates model audio via GitHub Actions.",
+ "levels": [
+  {
+   "id": "w2",
+   "name": "2語",
+   "s": [
+    [
+     "Thank you.",
+     "ありがとう。"
+    ],
+    [
+     "Good morning.",
+     "おはよう。"
+    ],
+    [
+     "Excuse me.",
+     "すみません。"
+    ],
+    [
+     "See you.",
+     "またね。"
+    ],
+    [
+     "Very good.",
+     "とても良い。"
+    ],
+    [
+     "I agree.",
+     "賛成です。"
+    ],
+    [
+     "Right there.",
+     "ちょうどそこ。"
+    ],
+    [
+     "Three bottles.",
+     "ボトル3本。"
+    ],
+    [
+     "Fresh water.",
+     "新鮮な水。"
+    ],
+    [
+     "Hurry up.",
+     "急いで。"
+    ],
+    [
+     "Little bird.",
+     "小さな鳥。"
+    ],
+    [
+     "Hot coffee.",
+     "熱いコーヒー。"
+    ],
+    [
+     "Bad luck.",
+     "ついてないね。"
+    ],
+    [
+     "Long road.",
+     "長い道。"
+    ],
+    [
+     "Real world.",
+     "現実の世界。"
+    ],
+    [
+     "Nice weather.",
+     "いい天気。"
+    ],
+    [
+     "Turn left.",
+     "左に曲がって。"
+    ],
+    [
+     "Another one.",
+     "もう一つ。"
+    ],
+    [
+     "Calm down.",
+     "落ち着いて。"
+    ],
+    [
+     "Sounds great.",
+     "いいね。"
+    ],
+    [
+     "Work hard.",
+     "しっかり働く。"
+    ],
+    [
+     "Thirty dollars.",
+     "30ドル。"
+    ],
+    [
+     "Leave it.",
+     "そのままにして。"
+    ],
+    [
+     "Love it.",
+     "大好き。"
+    ],
+    [
+     "Watch out.",
+     "気をつけて。"
+    ],
+    [
+     "First class.",
+     "ファーストクラス。"
+    ],
+    [
+     "Bus stop.",
+     "バス停。"
+    ],
+    [
+     "Fair enough.",
+     "それもそうだね。"
+    ],
+    [
+     "Exactly right.",
+     "まさにその通り。"
+    ],
+    [
+     "Rather not.",
+     "遠慮しとく。"
+    ]
+   ]
+  },
+  {
+   "id": "w3",
+   "name": "3語",
+   "s": [
+    [
+     "I love it.",
+     "大好き。"
+    ],
+    [
+     "Thanks a lot.",
+     "本当にありがとう。"
+    ],
+    [
+     "See you later.",
+     "またあとで。"
+    ],
+    [
+     "That sounds good.",
+     "それいいね。"
+    ],
+    [
+     "I'm really tired.",
+     "すごく疲れた。"
+    ],
+    [
+     "Where's the bathroom?",
+     "トイレはどこ？"
+    ],
+    [
+     "Let's get started.",
+     "始めよう。"
+    ],
+    [
+     "It's very hot.",
+     "すごく暑い。"
+    ],
+    [
+     "I think so.",
+     "そう思う。"
+    ],
+    [
+     "Turn it off.",
+     "消して。"
+    ],
+    [
+     "How's the weather?",
+     "天気はどう？"
+    ],
+    [
+     "Read the letter.",
+     "手紙を読んで。"
+    ],
+    [
+     "Leave it there.",
+     "そこに置いといて。"
+    ],
+    [
+     "I'll call you.",
+     "電話するね。"
+    ],
+    [
+     "This is perfect.",
+     "これは完璧。"
+    ],
+    [
+     "Drive more slowly.",
+     "もっとゆっくり運転して。"
+    ],
+    [
+     "Check it out.",
+     "見てみて。"
+    ],
+    [
+     "Both are fine.",
+     "どちらでもいい。"
+    ],
+    [
+     "I got lost.",
+     "道に迷った。"
+    ],
+    [
+     "Pass the salt.",
+     "塩を取って。"
+    ],
+    [
+     "The water's cold.",
+     "水が冷たい。"
+    ],
+    [
+     "She's very busy.",
+     "彼女はとても忙しい。"
+    ],
+    [
+     "Have a seat.",
+     "座ってください。"
+    ],
+    [
+     "It's worth it.",
+     "その価値はある。"
+    ],
+    [
+     "Not right now.",
+     "今はちょっと。"
+    ],
+    [
+     "Bring your laptop.",
+     "ノートパソコンを持ってきて。"
+    ],
+    [
+     "The rain stopped.",
+     "雨がやんだ。"
+    ],
+    [
+     "Thursday works fine.",
+     "木曜で大丈夫。"
+    ],
+    [
+     "I'm almost there.",
+     "もうすぐ着く。"
+    ],
+    [
+     "We're running late.",
+     "遅れそう。"
+    ]
+   ]
+  },
+  {
+   "id": "w4",
+   "name": "4語",
+   "s": [
+    [
+     "Could you help me?",
+     "手伝ってもらえますか？"
+    ],
+    [
+     "I'll be right back.",
+     "すぐ戻ります。"
+    ],
+    [
+     "What do you think?",
+     "どう思う？"
+    ],
+    [
+     "It's a little cold.",
+     "ちょっと寒い。"
+    ],
+    [
+     "Let's grab some lunch.",
+     "お昼を食べに行こう。"
+    ],
+    [
+     "I really like this.",
+     "これすごく好き。"
+    ],
+    [
+     "The bus was late.",
+     "バスが遅れた。"
+    ],
+    [
+     "May I sit here?",
+     "ここに座ってもいいですか？"
+    ],
+    [
+     "That's a great idea.",
+     "それはいい考えだね。"
+    ],
+    [
+     "I've never been there.",
+     "そこに行ったことがない。"
+    ],
+    [
+     "Thanks for your help.",
+     "手伝ってくれてありがとう。"
+    ],
+    [
+     "Where did you go?",
+     "どこに行ったの？"
+    ],
+    [
+     "I'm looking for work.",
+     "仕事を探している。"
+    ],
+    [
+     "She works very hard.",
+     "彼女はとても頑張っている。"
+    ],
+    [
+     "The weather is perfect.",
+     "天気が最高。"
+    ],
+    [
+     "Turn right over there.",
+     "あそこで右に曲がって。"
+    ],
+    [
+     "It's the third floor.",
+     "3階です。"
+    ],
+    [
+     "I didn't hear you.",
+     "聞こえなかった。"
+    ],
+    [
+     "Let me check that.",
+     "確認させて。"
+    ],
+    [
+     "We walked to town.",
+     "町まで歩いた。"
+    ],
+    [
+     "How was your weekend?",
+     "週末どうだった？"
+    ],
+    [
+     "This room's really warm.",
+     "この部屋すごく暖かい。"
+    ],
+    [
+     "I'd like a coffee.",
+     "コーヒーをください。"
+    ],
+    [
+     "Do you need anything?",
+     "何か必要？"
+    ],
+    [
+     "They live near here.",
+     "彼らはこの近くに住んでいる。"
+    ],
+    [
+     "Is this seat free?",
+     "この席は空いていますか？"
+    ],
+    [
+     "I forgot my wallet.",
+     "財布を忘れた。"
+    ],
+    [
+     "Three of them left.",
+     "そのうち3人が帰った。"
+    ],
+    [
+     "He's a good driver.",
+     "彼は運転が上手い。"
+    ],
+    [
+     "We should leave early.",
+     "早めに出たほうがいい。"
+    ]
+   ]
+  },
+  {
+   "id": "w5",
+   "name": "5語",
+   "s": [
+    [
+     "I thought it was closed.",
+     "閉まってると思った。"
+    ],
+    [
+     "Could you say that again?",
+     "もう一度言ってもらえますか？"
+    ],
+    [
+     "We went to the beach.",
+     "ビーチに行った。"
+    ],
+    [
+     "I'll send it to you.",
+     "それを送るね。"
+    ],
+    [
+     "The view was really beautiful.",
+     "景色がすごく綺麗だった。"
+    ],
+    [
+     "It's too far to walk.",
+     "歩くには遠すぎる。"
+    ],
+    [
+     "Let me think about it.",
+     "考えさせて。"
+    ],
+    [
+     "I've been here three years.",
+     "ここに来て3年になる。"
+    ],
+    [
+     "What time does it open?",
+     "何時に開く？"
+    ],
+    [
+     "She brought her brother along.",
+     "彼女は兄を連れてきた。"
+    ],
+    [
+     "Do you want some water?",
+     "水いる？"
+    ],
+    [
+     "We really loved the weather.",
+     "天気が本当に良かった。"
+    ],
+    [
+     "The road was very rough.",
+     "道がすごく荒れていた。"
+    ],
+    [
+     "I'll call you right back.",
+     "すぐ折り返すね。"
+    ],
+    [
+     "Can you turn it down?",
+     "音を下げてもらえる？"
+    ],
+    [
+     "There were lots of birds.",
+     "鳥がたくさんいた。"
+    ],
+    [
+     "I'm working from home today.",
+     "今日は在宅勤務。"
+    ],
+    [
+     "He left early this morning.",
+     "彼は今朝早く出た。"
+    ],
+    [
+     "We should probably leave now.",
+     "そろそろ出たほうがいいかも。"
+    ],
+    [
+     "That's the third time today.",
+     "今日3回目だ。"
+    ],
+    [
+     "I've never seen that before.",
+     "それは見たことがない。"
+    ],
+    [
+     "Is there a pharmacy nearby?",
+     "近くに薬局はある？"
+    ],
+    [
+     "How long does it take?",
+     "どのくらいかかる？"
+    ],
+    [
+     "I'd rather stay in tonight.",
+     "今夜は家にいたいな。"
+    ],
+    [
+     "The weather is getting worse.",
+     "天気が悪くなってきた。"
+    ],
+    [
+     "Thanks for driving me here.",
+     "ここまで運転してくれてありがとう。"
+    ],
+    [
+     "I'm looking forward to it.",
+     "楽しみにしている。"
+    ],
+    [
+     "We ran out of milk.",
+     "牛乳が切れた。"
+    ],
+    [
+     "Could you open the window?",
+     "窓を開けてもらえる？"
+    ],
+    [
+     "Let's meet on Thursday morning.",
+     "木曜の朝に会おう。"
+    ]
+   ]
+  }
+ ],
+ "themes": [
+  {
+   "id": "lr",
+   "name": "L と R",
+   "s": [
+    [
+     "Larry rarely reads long letters.",
+     "ラリーは長い手紙をめったに読まない。"
+    ],
+    [
+     "The light is right on the road.",
+     "ライトはちょうど道の上にある。"
+    ],
+    [
+     "Please collect the correct glass.",
+     "正しいグラスを集めてください。"
+    ]
+   ]
+  },
+  {
+   "id": "th",
+   "name": "TH",
+   "s": [
+    [
+     "I think these three things are great.",
+     "この3つはすごくいいと思う。"
+    ],
+    [
+     "Thank you for the birthday party.",
+     "誕生日パーティーをありがとう。"
+    ],
+    [
+     "My brother is over there with them.",
+     "兄は向こうで彼らと一緒にいる。"
+    ]
+   ]
+  },
+  {
+   "id": "vb",
+   "name": "V・B・F",
+   "s": [
+    [
+     "Very few people have visited the village.",
+     "その村を訪れた人はとても少ない。"
+    ],
+    [
+     "I believe the van is above the bridge.",
+     "バンは橋の上にあると思う。"
+    ],
+    [
+     "Have a fun Friday with your friends.",
+     "友達と楽しい金曜日を。"
+    ]
+   ]
+  },
+  {
+   "id": "vw",
+   "name": "母音 æ ʌ ɑ",
+   "s": [
+    [
+     "The cat ran back to the hut.",
+     "猫は小屋に走って戻った。"
+    ],
+    [
+     "I love my mother’s hot coffee.",
+     "母の熱いコーヒーが大好き。"
+    ],
+    [
+     "Can you come and catch the bus?",
+     "バスに乗りに来られる？"
+    ]
+   ]
+  },
+  {
+   "id": "er",
+   "name": "R の母音",
+   "s": [
+    [
+     "The girl at the bird shop works hard.",
+     "鳥屋の女の子はよく働く。"
+    ],
+    [
+     "Her first word was water.",
+     "彼女の最初の言葉は「水」だった。"
+    ],
+    [
+     "Our car is parked near the corner.",
+     "車は角の近くに停めてある。"
+    ]
+   ]
+  },
+  {
+   "id": "lk",
+   "name": "つながる音",
+   "s": [
+    [
+     "Check it out.",
+     "見てみて。"
+    ],
+    [
+     "I got a lot of water.",
+     "水をたくさんもらった。"
+    ],
+    [
+     "What are you going to do about it?",
+     "それ、どうするつもり？"
+    ]
+   ]
+  },
+  {
+   "id": "in",
+   "name": "イントネーション",
+   "s": [
+    [
+     "Are you coming to the party tonight?",
+     "今夜のパーティー来る？"
+    ],
+    [
+     "Where did you put my keys?",
+     "私の鍵どこに置いた？"
+    ],
+    [
+     "I wanted coffee, but they only had tea.",
+     "コーヒーが欲しかったけど、紅茶しかなかった。"
+    ]
+   ]
+  },
+  {
+   "id": "wk",
+   "name": "仕事",
+   "s": [
+    [
+     "Could you send me the details by Friday?",
+     "金曜までに詳細を送ってもらえますか？"
+    ],
+    [
+     "I’ll take a look and get back to you.",
+     "確認して折り返します。"
+    ],
+    [
+     "Let’s schedule a quick call tomorrow.",
+     "明日ちょっと通話の予定を入れましょう。"
+    ]
+   ]
+  }
+ ],
+ "diary": [
+  [
+   "I thought it would take about seven hours.",
+   "7時間くらいかかると思ってた"
+  ],
+  [
+   "I didn't need any of it in the end.",
+   "結局、全然必要なかった"
+  ],
+  [
+   "This one was way harder than the other one.",
+   "こっちの方がずっときつかった"
+  ],
+  [
+   "After that, we got to the campsite and went to the beach.",
+   "そのあとキャンプ場に着いて、ビーチに行った"
+  ],
+  [
+   "It felt like we were flying over the ocean.",
+   "海の上を飛んでいるみたいだった"
+  ],
+  [
+   "There were so many of them.",
+   "すごくたくさんいた"
+  ],
+  [
+   "First, we walked around the city.",
+   "まず、街をぶらぶら歩いた"
+  ],
+  [
+   "I wanted to buy some tea, but I decided not to.",
+   "紅茶を買いたかったけど、やめておいた"
+  ],
+  [
+   "It suddenly started raining.",
+   "急に雨が降り出した"
+  ],
+  [
+   "We walked along the beach for about 40 minutes.",
+   "海沿いを40分くらい歩いた"
+  ],
+  [
+   "We went to the chemist and got some medicine.",
+   "薬局に行って薬を買った"
+  ],
+  [
+   "The beach was so beautiful, and the water was really blue.",
+   "ビーチはすごく綺麗で、海が真っ青だった"
+  ],
+  [
+   "I've never bought anything on Black Friday.",
+   "Black Friday で何かを買ったことは一度もない"
+  ],
+  [
+   "If I buy something, I'll use an AI chatbot.",
+   "もし何か買うなら、AIチャットボットを使う"
+  ],
+  [
+   "At first, we couldn't find any koalas.",
+   "最初はコアラが全然見つからなかった"
+  ],
+  [
+   "Most of them were sleeping, but some were awake and eating leaves.",
+   "ほとんどは寝てたけど、何匹かは起きて葉っぱを食べてた"
+  ],
+  [
+   "It was cold, so I wore a jacket, but I was still cold.",
+   "寒かったからジャケットを着たけど、それでも寒かった"
+  ],
+  [
+   "It was such a beautiful place.",
+   "すごく綺麗な場所だった"
+  ],
+  [
+   "I forgot what we ate, but it was really good.",
+   "何を食べたか忘れたけど、すごく美味しかった"
+  ],
+  [
+   "I'd love to go back there.",
+   "また行きたいな"
+  ],
+  [
+   "My wife gave up, but I made it to the top by myself.",
+   "妻は諦めたけど、私は一人で頂上まで行けた"
+  ],
+  [
+   "It wasn't hard for us at first, but then it got really steep.",
+   "最初は私たちには難しくなかったけど、そのあとすごく急になった"
+  ],
+  [
+   "We had lunch there and had a rest.",
+   "そこでお昼を食べて、ちょっと休憩した"
+  ],
+  [
+   "We decided to go to another campsite.",
+   "別のキャンプ場に行くことにした"
+  ],
+  [
+   "My wife found a really clean campsite.",
+   "妻が綺麗なキャンプ場を見つけてくれた"
+  ],
+  [
+   "I'm really grateful to my wife.",
+   "妻には本当に感謝してる"
+  ],
+  [
+   "At first we were going to go to Hobart, but we changed our minds.",
+   "最初はホバートに行くつもりだったけど、気が変わった"
+  ],
+  [
+   "I'll tell you more about it later.",
+   "これについては、あとで詳しく話すね"
+  ],
+  [
+   "They were a bit expensive, but they tasted really good.",
+   "ちょっと高かったけど、すごく美味しかった"
+  ],
+  [
+   "I've wanted to go there for a long time.",
+   "ずっと前からそこに行きたかった"
+  ],
+  [
+   "Three of them really stuck with me.",
+   "その中でも3つが特に印象に残った"
+  ],
+  [
+   "I don't know what it's called, but it's a machine that collects sounds.",
+   "名前は分からないけど、音を集める機械なんだ"
+  ],
+  [
+   "The bridge was built about 200 years ago.",
+   "その橋は200年くらい前に造られた"
+  ],
+  [
+   "I think it's amazing that we can still use it.",
+   "今でも使えるなんてすごいと思う"
+  ],
+  [
+   "I'm not very good at driving, but I've been getting more confident recently.",
+   "運転はあまり得意じゃないけど、最近自信がついてきた"
+  ],
+  [
+   "It won't be free anymore from next April.",
+   "来年4月からはもう無料じゃなくなる"
+  ],
+  [
+   "We're going to go fishing tomorrow.",
+   "明日は釣りに行く予定"
+  ]
+ ]
+}

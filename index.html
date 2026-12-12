@@ -47,6 +47,7 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
 .cats{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;scrollbar-width:none}
 .cats button{flex:none;min-height:36px;font-size:14px;border-radius:999px;padding:0 14px}
 .cats button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.cats button small{font-weight:500;opacity:.7;font-size:12px}
 </style>
 <header>
   <h1><span>Pron</span> Coach</h1>
@@ -200,7 +201,7 @@ dialog fieldset{border:1px solid var(--line);border-radius:12px;margin:12px 0 0;
     <option value="en-US">アメリカ英語（音＋抑揚を採点）</option>
     <option value="en-AU">オーストラリア英語（音のみ・抑揚は採点なし）</option>
   </select>
-  <label for="voiceSel">お手本の声</label>
+  <label for="voiceSel">予備の声（Azureの音声が使えないとき）</label>
   <select id="voiceSel"></select>
   <div class="row" style="margin-top:20px">
     <button id="btnTest">接続テスト</button>
@@ -215,44 +216,11 @@ dialog fieldset{border:1px solid var(--line);border-radius:12px;margin:12px 0 0;
 <script>
 {
 // ---------- data ----------
-const CATS = [
-  {id:'lr', name:'L と R', s:[
-    ['Larry rarely reads long letters.','ラリーは長い手紙をめったに読まない。'],
-    ['The light is right on the road.','ライトはちょうど道の上にある。'],
-    ['Please collect the correct glass.','正しいグラスを集めてください。']]},
-  {id:'th', name:'TH', s:[
-    ['I think these three things are great.','この3つはすごくいいと思う。'],
-    ['Thank you for the birthday party.','誕生日パーティーをありがとう。'],
-    ['My brother is over there with them.','兄は向こうで彼らと一緒にいる。']]},
-  {id:'vb', name:'V・B・F', s:[
-    ['Very few people have visited the village.','その村を訪れた人はとても少ない。'],
-    ['I believe the van is above the bridge.','バンは橋の上にあると思う。'],
-    ['Have a fun Friday with your friends.','友達と楽しい金曜日を。']]},
-  {id:'vw', name:'母音 æ ʌ ɑ', s:[
-    ['The cat ran back to the hut.','猫は小屋に走って戻った。'],
-    ['I love my mother’s hot coffee.','母の熱いコーヒーが大好き。'],
-    ['Can you come and catch the bus?','バスに乗りに来られる？']]},
-  {id:'er', name:'R の母音', s:[
-    ['The girl at the bird shop works hard.','鳥屋の女の子はよく働く。'],
-    ['Her first word was water.','彼女の最初の言葉は「水」だった。'],
-    ['Our car is parked near the corner.','車は角の近くに停めてある。']]},
-  {id:'lk', name:'つながる音', s:[
-    ['Check it out.','見てみて。'],
-    ['I got a lot of water.','水をたくさんもらった。'],
-    ['What are you going to do about it?','それ、どうするつもり？']]},
-  {id:'in', name:'イントネーション', s:[
-    ['Are you coming to the party tonight?','今夜のパーティー来る？'],
-    ['Where did you put my keys?','私の鍵どこに置いた？'],
-    ['I wanted coffee, but they only had tea.','コーヒーが欲しかったけど、紅茶しかなかった。']]},
-  {id:'wk', name:'仕事', s:[
-    ['Could you send me the details by Friday?','金曜までに詳細を送ってもらえますか？'],
-    ['I’ll take a look and get back to you.','確認して折り返します。'],
-    ['Let’s schedule a quick call tomorrow.','明日ちょっと通話の予定を入れましょう。']]},
-  {id:'dy', name:'日記カード', s:[]},
-  {id:'my', name:'自分の文', s:[]}
-];
-// Sentences from the 独り言日記カード artifact (37 cards as of 2026-12-11); refreshed by pasting
-const DIARY_SEED = [["I thought it would take about seven hours.", "7時間くらいかかると思ってた"], ["I didn't need any of it in the end.", "結局、全然必要なかった"], ["This one was way harder than the other one.", "こっちの方がずっときつかった"], ["After that, we got to the campsite and went to the beach.", "そのあとキャンプ場に着いて、ビーチに行った"], ["It felt like we were flying over the ocean.", "海の上を飛んでいるみたいだった"], ["There were so many of them.", "すごくたくさんいた"], ["First, we walked around the city.", "まず、街をぶらぶら歩いた"], ["I wanted to buy some tea, but I decided not to.", "紅茶を買いたかったけど、やめておいた"], ["It suddenly started raining.", "急に雨が降り出した"], ["We walked along the beach for about 40 minutes.", "海沿いを40分くらい歩いた"], ["We went to the chemist and got some medicine.", "薬局に行って薬を買った"], ["The beach was so beautiful, and the water was really blue.", "ビーチはすごく綺麗で、海が真っ青だった"], ["I've never bought anything on Black Friday.", "Black Friday で何かを買ったことは一度もない"], ["If I buy something, I'll use an AI chatbot.", "もし何か買うなら、AIチャットボットを使う"], ["At first, we couldn't find any koalas.", "最初はコアラが全然見つからなかった"], ["Most of them were sleeping, but some were awake and eating leaves.", "ほとんどは寝てたけど、何匹かは起きて葉っぱを食べてた"], ["It was cold, so I wore a jacket, but I was still cold.", "寒かったからジャケットを着たけど、それでも寒かった"], ["It was such a beautiful place.", "すごく綺麗な場所だった"], ["I forgot what we ate, but it was really good.", "何を食べたか忘れたけど、すごく美味しかった"], ["I'd love to go back there.", "また行きたいな"], ["My wife gave up, but I made it to the top by myself.", "妻は諦めたけど、私は一人で頂上まで行けた"], ["It wasn't hard for us at first, but then it got really steep.", "最初は私たちには難しくなかったけど、そのあとすごく急になった"], ["We had lunch there and had a rest.", "そこでお昼を食べて、ちょっと休憩した"], ["We decided to go to another campsite.", "別のキャンプ場に行くことにした"], ["My wife found a really clean campsite.", "妻が綺麗なキャンプ場を見つけてくれた"], ["I'm really grateful to my wife.", "妻には本当に感謝してる"], ["At first we were going to go to Hobart, but we changed our minds.", "最初はホバートに行くつもりだったけど、気が変わった"], ["I'll tell you more about it later.", "これについては、あとで詳しく話すね"], ["They were a bit expensive, but they tasted really good.", "ちょっと高かったけど、すごく美味しかった"], ["I've wanted to go there for a long time.", "ずっと前からそこに行きたかった"], ["Three of them really stuck with me.", "その中でも3つが特に印象に残った"], ["I don't know what it's called, but it's a machine that collects sounds.", "名前は分からないけど、音を集める機械なんだ"], ["The bridge was built about 200 years ago.", "その橋は200年くらい前に造られた"], ["I think it's amazing that we can still use it.", "今でも使えるなんてすごいと思う"], ["I'm not very good at driving, but I've been getting more confident recently.", "運転はあまり得意じゃないけど、最近自信がついてきた"], ["It won't be free anymore from next April.", "来年4月からはもう無料じゃなくなる"], ["We're going to go fishing tomorrow.", "明日は釣りに行く予定"]];
+// Practice sentences come from sentences.json (also the source for the pre-made audio files)
+let CATS = [{id:'dy', name:'日記カード', s:[]}, {id:'my', name:'自分の文', s:[]}];
+let DIARY_SEED = [];
+const VOICE = {'en-US':'en-US-AvaNeural', 'en-AU':'en-AU-NatashaNeural'};
+const PASS = 80, CLEAR = 24;   // a sentence passes at 80 points; a level is cleared at 24 of 30
 
 // Tips per expected phoneme (IPA as returned by Azure en-US; aliases folded in norm())
 const TIP = {
@@ -353,20 +321,20 @@ const store = {
 };
 let cfg = Object.assign({mode:'token', tokenUrl:'', passcode:'', key:'', region:'', voice:'', accent:'en-US'}, store.get('cfg', {}));
 cfg.region = normRegion(cfg.region);
-let catId = store.get('cat', 'lr');
+let catId = store.get('cat', 'w2');
 let idx = store.get('idx', 0);
-CATS.find(c=>c.id==='my').s = store.get('mine', []);
-CATS.find(c=>c.id==='dy').s = store.get('diary', DIARY_SEED);
 let last = null, mineUrl = null, rec = null, chunks = [], recTimer = null;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cat = () => CATS.find(c=>c.id===catId) || CATS[0];
 const cur = () => cat().s[idx] || null;
+const akey = t => `${cfg.accent}|${t}`;
+const passed = c => { const b = store.get('best', {}); return c.s.filter(r=>(b[akey(r[0])]||0) >= PASS).length; };
 const configured = () => cfg.mode==='key' ? !!(cfg.key && cfg.region) : !!cfg.tokenUrl;
 
 // ---------- sentence UI ----------
 function renderCats(){
-  $('cats').innerHTML = CATS.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===catId}">${esc(c.name)}</button>`).join('');
+  $('cats').innerHTML = CATS.map(c=>`<button data-c="${c.id}" aria-pressed="${c.id===catId}">${esc(c.name)}${c.level ? ` <small>${passed(c)}/${c.s.length}</small>` : ''}</button>`).join('');
 }
 function renderSentence(){
   const c = cat();
@@ -375,13 +343,20 @@ function renderSentence(){
   $('customBox').classList.toggle('hidden', c.id!=='my');
   $('diaryBox').classList.toggle('hidden', c.id!=='dy');
   const acc = isAU() ? 'オーストラリア英語' : 'アメリカ英語';
-  $('focus').textContent = (c.id==='my' ? `自分の文（${c.s.length}件）` : `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`) + `　・${acc}`;
+  let head;
+  if(c.id==='my') head = `自分の文（${c.s.length}件）`;
+  else if(c.level){
+    const p = passed(c), done = s && (store.get('best', {})[akey(s[0])]||0) >= PASS;
+    head = `レベル ${c.name}　${idx+1} / ${c.s.length}　・合格 ${p}/${c.s.length}` + (p >= CLEAR ? '（クリア！次のレベルへ）' : '') + (done ? '　この文は合格済み' : '');
+  } else head = `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`;
+  $('focus').textContent = head + `　・${acc}`;
   document.querySelectorAll('#acc button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.a===cfg.accent)));
   $('sentence').textContent = s ? s[0] : '下に英文を入力してください';
   $('ja').textContent = s ? (s[1] || '') : '';
   $('btnRec').disabled = !s;
   $('setupNote').classList.toggle('hidden', configured());
   $('btnDemo').classList.toggle('hidden', configured());
+  prepAudio();
 }
 $('cats').addEventListener('click', e=>{
   const b = e.target.closest('button[data-c]'); if(!b) return;
@@ -431,7 +406,7 @@ function fillVoices(){
   $('voiceSel').innerHTML = vs.length ? vs.map(v=>`<option ${v.name===cfg.voice?'selected':''}>${esc(v.name)}</option>`).join('') : '<option value="">標準の英語音声</option>';
 }
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
-function speak(rate){
+function speakTTS(rate){
   const s = cur(); if(!s || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(s[0]);
@@ -440,8 +415,71 @@ function speak(rate){
   if(v) u.voice = v;
   speechSynthesis.speak(u);
 }
-$('btnPlay').onclick = ()=>speak(1);
-$('btnSlow').onclick = ()=>speak(0.7);
+
+// ---------- model voice (Azure neural audio) ----------
+// Order: pre-made MP3 in audio/ -> copy saved on this device -> make it once with Azure and save -> phone voice
+let audioIdx = {};
+const player = new Audio(); player.preload = 'auto';
+let idbP = null;
+const idb = () => idbP = idbP || new Promise((ok, ng)=>{
+  try{ const r = indexedDB.open('pron-coach', 1); r.onupgradeneeded = ()=>r.result.createObjectStore('audio'); r.onsuccess = ()=>ok(r.result); r.onerror = ()=>ng(r.error); }
+  catch(e){ ng(e); }
+});
+async function idbGet(k){
+  try{ const d = await idb(); return await new Promise(ok=>{ const q = d.transaction('audio').objectStore('audio').get(k); q.onsuccess = ()=>ok(q.result || null); q.onerror = ()=>ok(null); }); }
+  catch(e){ return null; }
+}
+async function idbPut(k, v){ try{ const d = await idb(); d.transaction('audio', 'readwrite').objectStore('audio').put(v, k); }catch(e){} }
+let ready = {key:null, url:null};
+async function prepAudio(){
+  const s = cur(); if(!s) return;
+  const k = akey(s[0]); if(ready.key === k) return;
+  if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url);
+  ready = {key:k, url:null};
+  if(audioIdx[k]){ ready.url = 'audio/' + audioIdx[k]; return; }
+  const blob = await idbGet(k);
+  if(blob && ready.key === k) ready.url = URL.createObjectURL(blob);
+}
+async function synth(text){
+  const SDK = await loadSdk();
+  const sc = await speechConfig(SDK);
+  sc.speechSynthesisVoiceName = VOICE[cfg.accent];
+  sc.speechSynthesisOutputFormat = SDK.SpeechSynthesisOutputFormat.Audio24Khz48KBitRateMonoMp3;
+  const syn = new SDK.SpeechSynthesizer(sc, null);
+  return new Promise((ok, ng)=>syn.speakTextAsync(text, r=>{
+    syn.close();
+    if(r.reason === SDK.ResultReason.SynthesizingAudioCompleted) ok(new Blob([r.audioData], {type:'audio/mpeg'}));
+    else ng(new Error(r.errorDetails || '音声を作れませんでした'));
+  }, e=>{ syn.close(); ng(new Error(String(e))); }));
+}
+function playUrl(url, rate){
+  if(player.src !== new URL(url, location.href).href) player.src = url;
+  else player.currentTime = 0;
+  player.defaultPlaybackRate = rate; player.playbackRate = rate;
+  player.preservesPitch = true; player.webkitPreservesPitch = true;
+  return player.play();
+}
+async function playModel(rate){
+  const s = cur(); if(!s) return;
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  const k = akey(s[0]);
+  if(ready.key === k && ready.url){ playUrl(ready.url, rate).catch(()=>speakTTS(rate)); return; }
+  if(configured()){
+    status('お手本の音声を作成中…（この文は次から保存済みの音声を使います）');
+    try{
+      const blob = await synth(s[0]);
+      await idbPut(k, blob);
+      if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url);
+      ready = {key:k, url:URL.createObjectURL(blob)};
+      status('');
+      try{ await playUrl(ready.url, rate); }catch(e){ status('準備できました。もう一度「お手本」を押してください'); }
+      return;
+    }catch(e){ status(''); }
+  }
+  speakTTS(rate);
+}
+$('btnPlay').onclick = ()=>playModel(1);
+$('btnSlow').onclick = ()=>playModel(0.75);
 
 // ---------- Azure ----------
 let sdkP = null;
@@ -625,7 +663,7 @@ function show(r){
   $('btnMine').disabled = !mineUrl;
   $('copyMsg').textContent = '';
   saveHist(r);
-  renderWeak();
+  renderWeak(); renderCats(); renderSentence();
   $('report').scrollIntoView({behavior:'smooth', block:'start'});
 }
 function hideReport(){ $('report').classList.add('hidden'); last = null; }
@@ -668,6 +706,8 @@ $('btnCopy').onclick = async ()=>{
 // ---------- history ----------
 function saveHist(r){
   if(r.demo) return;
+  const bk = akey(r.text), best = store.get('best', {});
+  if(Math.round(r.total) > (best[bk]||0)){ best[bk] = Math.round(r.total); store.set('best', best); }
   const h = store.get('hist', []);
   h.push({t: Date.now(), a: cfg.accent, s: r.text, total: Math.round(r.total), ph: r.words.flatMap(w=>w.ph.map(p=>[p.p, Math.round(p.score)]))});
   store.set('hist', h.slice(-300));
@@ -727,7 +767,17 @@ $('btnTest').onclick = async ()=>{
 $('btnClearHist').onclick = ()=>{ store.set('hist', []); $('weak').innerHTML = '<p class="muted">履歴を消しました。</p>'; $('histInfo').textContent=''; };
 
 // ---------- boot ----------
-renderCats(); renderSentence(); renderWeak();
+(async()=>{
+  try{
+    const data = await (await fetch('sentences.json', {cache:'no-cache'})).json();
+    DIARY_SEED = data.diary || [];
+    CATS = [...data.levels.map(l=>({...l, level:true})), ...data.themes, {id:'dy', name:'日記カード', s:[]}, {id:'my', name:'自分の文', s:[]}];
+  }catch(e){}
+  try{ audioIdx = await (await fetch('audio/index.json', {cache:'no-cache'})).json(); }catch(e){ audioIdx = {}; }
+  CATS.find(c=>c.id==='my').s = store.get('mine', []);
+  CATS.find(c=>c.id==='dy').s = store.get('diary', null) || DIARY_SEED;
+  renderCats(); renderSentence(); renderWeak();
+})();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
