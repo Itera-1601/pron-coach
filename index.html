@@ -140,7 +140,7 @@ h2{font-size:18px;margin:24px 0 10px;font-weight:800}
 .ph.mid{background:var(--hi);color:#101418}
 </style>
 <section id="report" class="hidden" aria-live="polite">
-  <div class="total"><b id="tTotal">–</b><span class="muted">総合スコア / 100</span></div>
+  <div class="total"><b id="tTotal">–</b><span class="muted">ネイティブ度 / 100<br><span id="tAzure"></span></span></div>
   <div class="bars" id="bars"></div>
   <div class="words" id="words"></div>
   <div class="legend">黄色の下線＝惜しい ／ 赤の下線＝要練習 ／ 取り消し線＝読み飛ばし。単語をタップすると音ごとの点数が出ます。</div>
@@ -329,7 +329,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 const cat = () => CATS.find(c=>c.id===catId) || CATS[0];
 const cur = () => cat().s[idx] || null;
 const akey = t => `${cfg.accent}|${t}`;
-const passed = c => { const b = store.get('best', {}); return c.s.filter(r=>(b[akey(r[0])]||0) >= PASS).length; };
+const passed = c => { const b = store.get('best2', {}); return c.s.filter(r=>(b[akey(r[0])]||0) >= PASS).length; };
 const configured = () => cfg.mode==='key' ? !!(cfg.key && cfg.region) : !!cfg.tokenUrl;
 
 // ---------- sentence UI ----------
@@ -346,7 +346,7 @@ function renderSentence(){
   let head;
   if(c.id==='my') head = `自分の文（${c.s.length}件）`;
   else if(c.level){
-    const p = passed(c), done = s && (store.get('best', {})[akey(s[0])]||0) >= PASS;
+    const p = passed(c), done = s && (store.get('best2', {})[akey(s[0])]||0) >= PASS;
     head = `レベル ${c.name}　${idx+1} / ${c.s.length}　・合格 ${p}/${c.s.length}` + (p >= CLEAR ? '（クリア！次のレベルへ）' : '') + (done ? '　この文は合格済み' : '');
   } else head = `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`;
   $('focus').textContent = head + `　・${acc}`;
@@ -622,12 +622,33 @@ function parse(json, text){
   return {text, total: pa.PronScore ?? 0, acc: pa.AccuracyScore ?? 0, flu: pa.FluencyScore ?? 0,
           pros: pa.ProsodyScore, comp: pa.CompletenessScore ?? 0, words, said: nb.Display || json.DisplayText || ''};
 }
-const cls = s => s >= 80 ? '' : s >= 60 ? 'mid' : 'bad';
+const cls = s => s >= 90 ? '' : s >= 75 ? 'mid' : 'bad';
+
+// Nativeness score. Azure's overall score is lenient (katakana English often gets 80-90),
+// but its weakest sounds separate native from accented speech clearly. Calibrated on Azure
+// neural voices: native en-US vs Japanese voice reading English (see docs/calibration.md).
+const SCORED_ERR = new Set(['Mispronunciation', 'Omission', 'Insertion']);
+function nativeScore(r){
+  const wsc = w => w.ph.reduce((a,p)=>a+p.score, 0) / w.ph.length;
+  let ws = r.words.filter(w=>w.ph.length);
+  if(!ws.length) return 0;
+  let dropped = null;
+  if(ws.length >= 4){ dropped = ws.reduce((a,b)=>wsc(b) < wsc(a) ? b : a); ws = ws.filter(w=>w!==dropped); } // forgive one odd word
+  const P = ws.flatMap(w=>w.ph.map(p=>p.score)).sort((a,b)=>a-b);
+  const n = Math.max(2, Math.ceil(P.length*0.3));
+  const low = P.slice(0,n).reduce((a,b)=>a+b,0) / Math.min(n, P.length);
+  const mean = P.reduce((a,b)=>a+b,0) / P.length;
+  let sc = Math.max(0, Math.min(100, (0.4*mean + 0.6*low - 40) / 57 * 100));
+  if(r.pros != null) sc *= 0.7 + 0.3*Math.min(1, r.pros/90);
+  sc = Math.min(sc, 40 + P[0]);                                  // one clearly wrong sound caps the score
+  const errs = r.words.filter(w=>w!==dropped && SCORED_ERR.has(w.err)).length;
+  return Math.max(0, Math.round(sc - 8*errs));
+}
 
 function buildTips(r){
   const out = [], seen = new Set();
   const bad = [];
-  r.words.forEach(w=>w.ph.forEach(p=>{ if(p.score < 60) bad.push({...p, w:w.w}); }));
+  r.words.forEach(w=>w.ph.forEach(p=>{ if(p.score < 80) bad.push({...p, w:w.w}); }));
   bad.sort((a,b)=>a.score-b.score);
   for(const p of bad){
     const key = p.heard ? `${p.p}>${p.heard}` : p.p;
@@ -654,7 +675,9 @@ function buildTips(r){
 function show(r){
   last = r;
   $('report').classList.remove('hidden');
-  $('tTotal').textContent = Math.round(r.total);
+  r.nat = nativeScore(r);
+  $('tTotal').textContent = r.nat;
+  $('tAzure').textContent = `Azure総合 ${Math.round(r.total)}（参考）`;
   const bars = [['正確さ',r.acc],['流暢さ',r.flu],['抑揚',r.pros],['完成度',r.comp]].filter(b=>b[1]!=null);
   $('bars').innerHTML = bars.map(([n,v])=>`<div class="bar"><span>${n}</span><i><s style="width:${Math.max(2,Math.min(100,v))}%"></s></i><span>${Math.round(v)}</span></div>`).join('');
   $('words').innerHTML = r.words.map((w,i)=>`<button class="w ${w.err==='Omission'?'omit':cls(w.score)}" data-i="${i}">${esc(w.w)}</button>`).join(' ');
@@ -682,7 +705,7 @@ function copyText(r){
   const lines = [
     `Azureの発音評価（${isAU()?'オーストラリア英語 en-AU':'アメリカ英語 en-US'}）の結果です。日本語話者の学習者として、優先度の高い順に3つまで、どの音を・口や舌をどう動かして直すかを具体的に教えてください。練習用の短い単語や文も添えてください。`,
     '', `お手本の文: ${r.text}`, `認識された文: ${r.said}`,
-    `総合 ${Math.round(r.total)} / 正確さ ${Math.round(r.acc)} / 流暢さ ${Math.round(r.flu)} / 抑揚 ${r.pros!=null?Math.round(r.pros):'-'} / 完成度 ${Math.round(r.comp)}`,
+    `ネイティブ度 ${r.nat}（Azure総合 ${Math.round(r.total)}） / 正確さ ${Math.round(r.acc)} / 流暢さ ${Math.round(r.flu)} / 抑揚 ${r.pros!=null?Math.round(r.pros):'-'} / 完成度 ${Math.round(r.comp)}`,
     '', '単語ごと（80点未満のみ）:'
   ];
   r.words.filter(w=>w.score<80 || w.err!=='None' || w.brk.length || w.mono).forEach(w=>{
@@ -706,10 +729,10 @@ $('btnCopy').onclick = async ()=>{
 // ---------- history ----------
 function saveHist(r){
   if(r.demo) return;
-  const bk = akey(r.text), best = store.get('best', {});
-  if(Math.round(r.total) > (best[bk]||0)){ best[bk] = Math.round(r.total); store.set('best', best); }
+  const bk = akey(r.text), best = store.get('best2', {});
+  if(r.nat > (best[bk]||0)){ best[bk] = r.nat; store.set('best2', best); }
   const h = store.get('hist', []);
-  h.push({t: Date.now(), a: cfg.accent, s: r.text, total: Math.round(r.total), ph: r.words.flatMap(w=>w.ph.map(p=>[p.p, Math.round(p.score)]))});
+  h.push({t: Date.now(), a: cfg.accent, s: r.text, total: Math.round(r.total), nat: r.nat, ph: r.words.flatMap(w=>w.ph.map(p=>[p.p, Math.round(p.score)]))});
   store.set('hist', h.slice(-300));
 }
 function renderWeak(){

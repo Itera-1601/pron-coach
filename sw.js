@@ -1,6 +1,6 @@
 // Pron Coach service worker.
 // App shell, sentences and model audio are cached so practice works offline; scoring needs the network.
-const CACHE = 'pron-coach-v5';
+const CACHE = 'pron-coach-v6';
 const SDK = 'https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.52.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'sentences.json', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
