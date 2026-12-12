@@ -38,6 +38,7 @@
 | `index.html` | アプリ本体（HTML/CSS/JS 1枚） |
 | `manifest.webmanifest`, `sw.js`, `icon-*.png` | ホーム画面追加・キャッシュ用 |
 | `sentences.json` | 練習文（レベル・テーマ・日記カード） |
+| `lexicon.json` | CMU発音辞書（オーストラリア英語で音の名前を補う） |
 | `scripts/gen-audio.mjs`, `.github/workflows/audio.yml` | お手本音声の作成 |
 | `lambda/index.mjs` | Azureキーを隠して一時トークンだけ返すLambda |
 

@@ -304,7 +304,8 @@ const TIP_AU = {
   'oʊ':['əʉ（go の o）','「オウ」ではなく、口を丸めずに始めて「アウ」寄りに（no → ナウに近い）。'],
   'i':['əi（see の ee）','「イー」の始めを少しあいまいにして「ゥイー」のように動かす。'],
   'u':['ʉː（food の oo）','唇を丸めつつ舌を前寄りにした「ウー」。日本語の「ユー」に少し近い。'],
-  'aʊ':['æɔ（now の ow）','「エ」寄りの「ア」から「オ」へ。']
+  'aʊ':['æɔ（now の ow）','「エ」寄りの「ア」から「オ」へ。'],
+  'r0':['R（発音しない）','母音のあとのRは発音しない。舌を巻かずに、前の母音を少し長めに伸ばすだけ（car → カー、here → ヒア）。']
 };
 const SAPI = {aa:'ɑ',ae:'æ',ah:'ʌ',ao:'ɔ',aw:'aʊ',ax:'ə',ay:'aɪ',ch:'tʃ',dh:'ð',eh:'ɛ',er:'ɝ',ey:'eɪ',hh:'h',ih:'ɪ',iy:'i',jh:'dʒ',ng:'ŋ',ow:'oʊ',oy:'ɔɪ',sh:'ʃ',th:'θ',uh:'ʊ',uw:'u',y:'j',zh:'ʒ',r:'ɹ'};
 const ALIAS = {'r':'ɹ','ɝː':'ɝ','ɜː':'ɝ','iː':'i','uː':'u','ʉː':'u','ʉ':'u','ɑː':'ɑ','ɐː':'ɑ','ɔː':'ɔ','oː':'ɔ','ɡ':'g','ɜ':'ɝ','ɜr':'ɝ','ər':'ɚ','e':'eɪ','æɪ':'eɪ','ɑe':'aɪ','əʉ':'oʊ','əi':'i','o':'oʊ','ɐ':'ʌ'};
@@ -591,7 +592,9 @@ async function onStop(){
   $('btnRec').disabled = true; status('採点中…');
   try{
     const json = await assess(blob, s[0]);
-    show(parse(json, s[0]));
+    const r = parse(json, s[0]);
+    await labelPhones(r);
+    show(r);
     status('');
   }catch(e){ status(e.message); }
   $('btnRec').disabled = false;
@@ -627,6 +630,37 @@ const cls = s => s >= 90 ? '' : s >= 75 ? 'mid' : 'bad';
 // Nativeness score. Azure's overall score is lenient (katakana English often gets 80-90),
 // but its weakest sounds separate native from accented speech clearly. Calibrated on Azure
 // neural voices: native en-US vs Japanese voice reading English (see docs/calibration.md).
+// en-AU (and some other cases) returns phoneme scores without names. Name them from a
+// pronunciation dictionary (CMU) when the count matches; en-AU counts the R of ER and of
+// post-vowel R as its own (silent) slot.
+const ARPA = {AA:'ɑ',AE:'æ',AH:'ʌ',AO:'ɔ',AW:'aʊ',AY:'aɪ',EH:'ɛ',ER:'ɝ',EY:'eɪ',IH:'ɪ',IY:'i',OW:'oʊ',OY:'ɔɪ',UH:'ʊ',UW:'u',
+  B:'b',CH:'tʃ',D:'d',DH:'ð',F:'f',G:'g',HH:'h',JH:'dʒ',K:'k',L:'l',M:'m',N:'n',NG:'ŋ',P:'p',R:'ɹ',S:'s',SH:'ʃ',T:'t',TH:'θ',V:'v',W:'w',Y:'j',Z:'z',ZH:'ʒ'};
+const ARPA_V = new Set(['AA','AE','AH','AO','AW','AY','EH','ER','EY','IH','IY','OW','OY','UH','UW']);
+let lexP = null;
+const lexicon = () => lexP = lexP || fetch('lexicon.json').then(r=>r.json()).catch(()=>{ lexP = null; return {}; });
+function lexPhones(lex, word, au){
+  const e = lex[String(word).toLowerCase().replace(/\u2019/g, "'").replace(/[^a-z']/g, '')];
+  if(!e) return null;
+  const ph = e.split(' '), base = x => x.replace(/\d/, ''), out = [];
+  ph.forEach((x, i)=>{
+    const b = base(x);
+    if(b === 'ER'){ out.push(x.endsWith('0') ? 'ɚ' : 'ɝ'); if(au) out.push('r0'); return; }
+    if(b === 'AH' && x.endsWith('0')){ out.push('ə'); return; }
+    if(b === 'R' && au && i > 0 && ARPA_V.has(base(ph[i-1])) && !(ph[i+1] && ARPA_V.has(base(ph[i+1])))){ out.push('r0'); return; }
+    out.push(ARPA[b] || b.toLowerCase());
+  });
+  return out;
+}
+async function labelPhones(r){
+  const todo = r.words.filter(w=>w.ph.some(p=>!p.p));
+  if(!todo.length) return;
+  const lex = await lexicon();
+  for(const w of todo){
+    const L = lexPhones(lex, w.w, isAU());
+    if(L && L.length === w.ph.length) w.ph.forEach((p, i)=>{ if(!p.p) p.p = L[i]; });
+  }
+}
+
 const SCORED_ERR = new Set(['Mispronunciation', 'Omission', 'Insertion']);
 function nativeScore(r){
   const wsc = w => w.ph.reduce((a,p)=>a+p.score, 0) / w.ph.length;
@@ -638,9 +672,11 @@ function nativeScore(r){
   const n = Math.max(2, Math.ceil(P.length*0.3));
   const low = P.slice(0,n).reduce((a,b)=>a+b,0) / Math.min(n, P.length);
   const mean = P.reduce((a,b)=>a+b,0) / P.length;
-  let sc = Math.max(0, Math.min(100, (0.4*mean + 0.6*low - 40) / 57 * 100));
+  // en-AU has no prosody and native speech scores near 100, so its scale starts higher (calibrated the same way)
+  const [LO, HI, CAP] = isAU() ? [70, 99, 15] : [40, 97, 40];
+  let sc = Math.max(0, Math.min(100, (0.4*mean + 0.6*low - LO) / (HI - LO) * 100));
   if(r.pros != null) sc *= 0.7 + 0.3*Math.min(1, r.pros/90);
-  sc = Math.min(sc, 40 + P[0]);                                  // one clearly wrong sound caps the score
+  sc = Math.min(sc, CAP + P[0]);                                  // one clearly wrong sound caps the score
   const errs = r.words.filter(w=>w!==dropped && SCORED_ERR.has(w.err)).length;
   return Math.max(0, Math.round(sc - 8*errs));
 }
@@ -648,14 +684,14 @@ function nativeScore(r){
 function buildTips(r){
   const out = [], seen = new Set();
   const bad = [];
-  r.words.forEach(w=>w.ph.forEach(p=>{ if(p.score < 80) bad.push({...p, w:w.w}); }));
+  r.words.forEach(w=>w.ph.forEach((p,i)=>{ if(p.score < 80) bad.push({...p, w:w.w, i}); }));
   bad.sort((a,b)=>a.score-b.score);
   for(const p of bad){
     const key = p.heard ? `${p.p}>${p.heard}` : p.p;
     if(seen.has(key)) continue; seen.add(key);
     const t = tipFor(p.p);
-    const head = `${p.w} の「${t ? t[0] : p.p}」 /${p.p}/ … ${Math.round(p.score)}点`;
-    const body = (p.heard && PAIR[key]) ? PAIR[key] : (p.heard ? `/${p.heard}/ に聞こえています。` : '') + (t ? t[1] : 'お手本をゆっくり再生して、口の形をまねてみましょう。');
+    const head = p.p ? `${p.w} の「${t ? t[0] : p.p}」 /${p.p}/ … ${Math.round(p.score)}点` : `${p.w} の${p.i+1}番目の音 … ${Math.round(p.score)}点`;
+    const body = (p.heard && PAIR[key]) ? PAIR[key] : (p.heard ? `/${p.heard}/ に聞こえています。` : '') + (t ? t[1] : p.p ? 'お手本をゆっくり再生して、口の形をまねてみましょう。' : 'この単語は音の種類が分かりませんでした。お手本をゆっくり再生して、どの音が違うか聞き比べてみましょう。');
     out.push({head, body, minor:false});
     if(out.length >= 4) break;
   }
@@ -695,7 +731,7 @@ $('words').addEventListener('click', e=>{
   document.querySelectorAll('.w.sel').forEach(x=>x.classList.remove('sel'));
   b.classList.add('sel');
   const w = last.words[+b.dataset.i];
-  $('wordDetail').innerHTML = `<div class="phon">${w.ph.map(p=>`<span class="ph ${cls(p.score)}">/${esc(p.p)}/ ${Math.round(p.score)}${p.heard?` → /${esc(p.heard)}/`:''}</span>`).join('')}</div>`
+  $('wordDetail').innerHTML = `<div class="phon">${w.ph.map(p=>`<span class="ph ${cls(p.score)}">${p.p ? `/${esc(p.p)}/` : '?'} ${Math.round(p.score)}${p.heard?` → /${esc(p.heard)}/`:''}</span>`).join('')}</div>`
     + (w.ph.length ? '' : '<p class="muted">この単語は音ごとの点数がありません。</p>');
 });
 
@@ -738,7 +774,7 @@ function saveHist(r){
 function renderWeak(){
   const h = store.get('hist', []).filter(a=>(a.a||'en-US')===cfg.accent).slice(-60);
   const agg = {};
-  h.forEach(a=>a.ph.forEach(([p,s])=>{ (agg[p] = agg[p] || []).push(s); }));
+  h.forEach(a=>a.ph.forEach(([p,s])=>{ if(p) (agg[p] = agg[p] || []).push(s); }));
   $('weak').innerHTML = '<p class="muted">練習を重ねると、点数の低い音がここに出ます（同じ音が3回以上出たら集計）。</p>';
   const rows = Object.entries(agg).filter(([,v])=>v.length>=3)
     .map(([p,v])=>[p, v.reduce((a,b)=>a+b,0)/v.length, v.length]).sort((a,b)=>a[1]-b[1]).slice(0,5);
