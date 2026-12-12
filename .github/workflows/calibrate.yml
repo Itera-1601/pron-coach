@@ -1,0 +1,22 @@
+name: Calibrate scoring
+
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/calibrate.mjs', '.github/workflows/calibrate.yml']
+  workflow_dispatch:
+
+jobs:
+  calibrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Score native vs katakana English
+        env:
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ secrets.AZURE_SPEECH_REGION }}
+        run: node scripts/calibrate.mjs
