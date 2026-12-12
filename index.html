@@ -120,6 +120,8 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
 .total{display:flex;align-items:baseline;gap:12px;margin:8px 0 12px}
 .total b{font-size:56px;line-height:1;font-weight:800;background:var(--hi);color:#101418;padding:4px 10px;border-radius:8px}
 .bars{display:grid;gap:8px;margin-bottom:20px}
+.sub{font-size:14px;font-weight:700;margin:4px 0 8px;color:var(--sub)}
+.bar i s.lo{background:var(--bad)}.bar i s.mid{background:var(--hi)}
 .bar{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;font-size:14px}
 .bar i{display:block;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
 .bar i s{display:block;height:100%;background:var(--ink);text-decoration:none}
@@ -144,6 +146,10 @@ h2{font-size:18px;margin:24px 0 10px;font-weight:800}
 </style>
 <section id="report" class="hidden" aria-live="polite">
   <div class="total"><b id="tTotal">–</b><span class="muted">ネイティブ度 / 100<br><span id="tAzure"></span></span></div>
+  <h3 class="sub">ネイティブ度の内訳（音ごとの点数から計算）</h3>
+  <div class="bars" id="natBars"></div>
+  <p class="muted" id="natNote" style="margin:-8px 0 16px"></p>
+  <h3 class="sub">Azureの評価（参考）</h3>
   <div class="bars" id="bars"></div>
   <div class="words" id="words"></div>
   <div class="legend">黄色の下線＝惜しい ／ 赤の下線＝要練習 ／ 取り消し線＝読み飛ばし。単語をタップすると音ごとの点数が出ます。</div>
@@ -731,6 +737,7 @@ function nativeScore(r){
   if(r.pros != null) sc *= 0.7 + 0.3*Math.min(1, r.pros/90);
   sc = Math.min(sc, CAP + P[0]);                                  // one clearly wrong sound caps the score
   const errs = r.words.filter(w=>w!==dropped && SCORED_ERR.has(w.err)).length;
+  r.parts = {mean, low, min:P[0], target: isAU() ? 95 : 90, errs};
   return Math.max(0, Math.round(sc - 8*errs));
 }
 
@@ -768,6 +775,13 @@ function show(r){
   $('tTotal').textContent = r.nat;
   $('tAzure').textContent = `Azure総合 ${Math.round(r.total)}（参考）`;
   const bars = [['正確さ',r.acc],['流暢さ',r.flu],['抑揚',r.pros],['完成度',r.comp]].filter(b=>b[1]!=null);
+  const pt = r.parts;
+  if(pt){
+    const mk = (n, v) => { const c = v >= pt.target ? '' : v >= 75 ? 'mid' : 'lo';
+      return `<div class="bar"><span>${n}</span><i><s class="${c}" style="width:${Math.max(2,Math.min(100,v))}%"></s></i><span>${Math.round(v)}</span></div>`; };
+    $('natBars').innerHTML = mk('音の平均', pt.mean) + mk('弱い音', pt.low) + mk('最弱の音', pt.min);
+    $('natNote').textContent = `ネイティブの目安：どれも${pt.target}点以上。「弱い音」は点数の低い3割の平均で、ネイティブ度に一番効きます。` + (pt.errs ? `読み間違い・読み飛ばし ${pt.errs}件（1件 −8点）。` : '');
+  } else { $('natBars').innerHTML = ''; $('natNote').textContent = ''; }
   $('bars').innerHTML = bars.map(([n,v])=>`<div class="bar"><span>${n}</span><i><s style="width:${Math.max(2,Math.min(100,v))}%"></s></i><span>${Math.round(v)}</span></div>`).join('');
   $('words').innerHTML = r.words.map((w,i)=>`<button class="w ${w.err==='Omission'?'omit':cls(w.score)}" data-i="${i}">${esc(w.w)}</button>`).join(' ');
   $('wordDetail').innerHTML = '';
