@@ -69,6 +69,8 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
 .focus{font-size:13px;color:var(--sub);margin-bottom:6px}
 .sentence{font-size:clamp(24px,6vw,32px);line-height:1.25;font-weight:800;letter-spacing:-.01em;margin:0 0 6px;text-wrap:balance}
 .ja{color:var(--sub);font-size:15px;margin:0 0 16px}
+.ipa{font-family:"Noto Sans","Lucida Sans Unicode","Segoe UI",system-ui,sans-serif;font-size:17px;line-height:1.5;margin:0 0 6px;color:var(--ink);opacity:.85;overflow-wrap:anywhere}
+.ipa:empty{display:none}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1 1 auto}
 .ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -78,6 +80,7 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
 <section class="card" aria-label="練習文">
   <div class="focus" id="focus"></div>
   <p class="sentence" id="sentence"></p>
+  <p class="ipa" id="ipa" aria-label="発音記号"></p>
   <p class="ja" id="ja"></p>
   <div class="ctl">
     <button id="btnPlay">お手本</button>
@@ -354,6 +357,7 @@ function renderSentence(){
   document.querySelectorAll('#acc button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.a===cfg.accent)));
   $('sentence').textContent = s ? s[0] : '下に英文を入力してください';
   $('ja').textContent = s ? (s[1] || '') : '';
+  showIPA(s ? s[0] : '');
   $('btnRec').disabled = !s;
   $('setupNote').classList.toggle('hidden', configured());
   $('btnDemo').classList.toggle('hidden', configured());
@@ -651,6 +655,55 @@ function lexPhones(lex, word, au){
   });
   return out;
 }
+// Phonetic transcription of the practice sentence, from the same dictionary.
+// en-US: rhotic, General American symbols. en-AU: R after a vowel is silent, Australian vowels.
+const IPA_AU = {IY:'iː',UW:'ʉː',OW:'əʉ',EY:'æɪ',AY:'ɑe',AW:'æɔ',OY:'oɪ',UH:'ʊ',EH:'e',AE:'æ',IH:'ɪ'};
+const ONSET2 = new Set(['pl','pɹ','bl','bɹ','tɹ','dɹ','kl','kɹ','gl','gɹ','fl','fɹ','θɹ','st','sp','sk','sl','sm','sn','sw','kw','tw']);
+function wordIPA(lex, word, au){
+  const key = String(word).toLowerCase().replace(/\u2019/g, "'").replace(/[^a-z']/g, '');
+  const e = lex[key];
+  if(!e) return null;
+  const ph = e.split(' '), base = x => x.replace(/\d/, ''), isV = x => ARPA_V.has(base(x));
+  const toks = [];   // [symbol, isVowel, primaryStress]
+  ph.forEach((x, i)=>{
+    const b = base(x), st = x.slice(-1), next = ph[i+1], nextB = next && base(next);
+    const silentR = nextB === 'R' && !(ph[i+2] && isV(ph[i+2]));
+    if(b === 'R' && au && i > 0 && isV(ph[i-1]) && !(next && isV(next))) return;  // non-rhotic
+    let sym;
+    if(b === 'ER') sym = au ? (st === '0' ? 'ə' : 'ɜː') : (st === '0' ? 'ɚ' : 'ɝ');
+    else if(b === 'AH') sym = st === '0' ? 'ə' : (au ? 'ɐ' : 'ʌ');
+    else if(au && b === 'AA') sym = silentR ? 'ɐː' : 'ɒ';
+    else if(au && b === 'AO') sym = silentR ? 'oː' : (/^(NG|G|F)$/.test(nextB || '') ? 'ɒ' : 'oː');
+    else if(au && silentR && (b === 'IH' || b === 'IY')) sym = 'ɪə';
+    else if(au && silentR && b === 'EH') sym = 'eː';
+    else if(au && silentR && b === 'UH') sym = 'ʊə';
+    else if(au && IPA_AU[b]) sym = IPA_AU[b];
+    else sym = ARPA[b] || b.toLowerCase();
+    toks.push([sym, ARPA_V.has(b), st === '1']);
+  });
+  const vowels = toks.filter(t=>t[1]).length;
+  const si = toks.findIndex(t=>t[1] && t[2]);
+  if(vowels > 1 && si >= 0){
+    let at = si;
+    if(at > 0 && !toks[at-1][1]){
+      at--;
+      if(at > 0 && !toks[at-1][1] && ONSET2.has(toks[at-1][0] + toks[at][0])) at--;
+    }
+    toks.splice(at, 0, ['ˈ', false, false]);
+  }
+  return toks.map(t=>t[0]).join('');
+}
+async function showIPA(text){
+  const el = $('ipa');
+  el.textContent = '';
+  if(!text) return;
+  const lex = await lexicon();
+  if(cur() && cur()[0] !== text) return;                // sentence changed while loading
+  const au = isAU();
+  const parts = (text.match(/[A-Za-z\u2019'0-9]+/g) || []).map(w=>wordIPA(lex, w, au) || w);
+  el.textContent = parts.length ? '/' + parts.join(' ') + '/' : '';
+}
+
 async function labelPhones(r){
   const todo = r.words.filter(w=>w.ph.some(p=>!p.p));
   if(!todo.length) return;
