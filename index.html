@@ -92,6 +92,16 @@ header h1 span{background:var(--hi);color:#101418;padding:0 6px;border-radius:4p
     <textarea id="customText" placeholder="練習したい英文を入力（1〜2文がおすすめ）"></textarea>
     <button id="btnUseCustom" style="width:100%">この文で練習する</button>
   </div>
+  <div id="drillBox" class="hidden" style="margin-top:12px">
+    <p class="muted" id="drillTip" style="margin:0 0 8px"></p>
+    <button id="btnPair" class="hidden" style="width:100%;margin-bottom:8px;background:var(--bg)"></button>
+    <p id="drillProg" style="margin:0 0 8px;font-weight:700"></p>
+    <div class="dsel">
+      <label>練習する音<select id="drSound"></select></label>
+      <label>条件<select id="drCtx"></select></label>
+    </div>
+    <button id="btnDrillNew" style="width:100%;margin-top:8px;background:var(--bg)">この条件で単語を作り直す</button>
+  </div>
   <details id="diaryBox" class="hidden" style="margin-top:12px">
     <summary class="muted" style="cursor:pointer;min-height:32px">日記カードを更新する</summary>
     <p class="muted" style="margin:8px 0 0">独り言日記カードの「発音練習用にコピー」を押して、ここに貼り付けてください。1行に「英文 | 日本語」。</p>
@@ -147,6 +157,7 @@ h2{font-size:18px;margin:24px 0 10px;font-weight:800}
 <section id="report" class="hidden" aria-live="polite">
   <div class="total"><b id="tTotal">–</b><span class="muted">ネイティブ度 / 100<br><span id="tAzure"></span></span></div>
   <h3 class="sub">ネイティブ度の内訳（音ごとの点数から計算）</h3>
+  <div id="drillRes"></div>
   <div class="bars" id="natBars"></div>
   <p class="muted" id="natNote" style="margin:-8px 0 16px"></p>
   <h3 class="sub">Azureの評価（参考）</h3>
@@ -165,12 +176,27 @@ h2{font-size:18px;margin:24px 0 10px;font-weight:800}
 
 <style>
 .weak{display:grid;gap:8px}
+.an{display:grid;gap:12px}
+.an article{background:var(--card);border-radius:14px;padding:12px 14px}
+.an header{display:flex;align-items:center;gap:10px;padding:0}
+.an header b{font-size:20px;min-width:3em}
+.an header span{flex:1}
+.an header button{min-height:38px;padding:0 14px;font-size:14px;background:var(--ink);color:var(--bg)}
+.an .ctx{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.an .ctx button{min-height:34px;font-size:13px;padding:0 10px;background:var(--bg);border:1px solid var(--line)}
+.an .ctx button.lo{border-color:var(--bad)}
+.dsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dsel label{font-size:13px;color:var(--sub);display:grid;gap:4px}
+.dsel select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 8px;background:var(--bg);font-size:16px}
+.drres{background:var(--hi);color:#101418;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-weight:700}
+.drres small{display:block;font-weight:500;margin-top:4px}
 .weak div{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
 .weak b{font-size:18px}
 .weak span:last-child{text-align:right;font-weight:700}
 </style>
 <section>
-  <h2>苦手な音ランキング</h2>
+  <h2>音の分析</h2>
+  <p class="muted" style="margin:-4px 0 10px">点数の低い音と、崩れやすい条件（前後の音・単語の中の位置）。「特訓」でその音だけを練習できます。</p>
   <div class="weak" id="weak"><p class="muted">練習を重ねると、点数の低い音がここに出ます（同じ音が3回以上出たら集計）。</p></div>
   <p class="muted" id="histInfo"></p>
 </section>
@@ -352,21 +378,24 @@ function renderSentence(){
   const s = cur();
   $('customBox').classList.toggle('hidden', c.id!=='my');
   $('diaryBox').classList.toggle('hidden', c.id!=='dy');
+  $('drillBox').classList.toggle('hidden', c.id!=='dr');
   const acc = isAU() ? 'オーストラリア英語' : 'アメリカ英語';
   let head;
   if(c.id==='my') head = `自分の文（${c.s.length}件）`;
+  else if(c.id==='dr') head = drillT ? `音の特訓：/${symOf(drillT.p)}/・${ctxLabel(drillT.p, drillT.k)}　${c.s.length ? idx+1 : 0} / ${c.s.length}` : '音の特訓';
   else if(c.level){
     const p = passed(c), done = s && (store.get('best2', {})[akey(s[0])]||0) >= PASS;
     head = `レベル ${c.name}　${idx+1} / ${c.s.length}　・合格 ${p}/${c.s.length}` + (p >= CLEAR ? '（クリア！次のレベルへ）' : '') + (done ? '　この文は合格済み' : '');
   } else head = `練習テーマ：${c.name}　${idx+1} / ${c.s.length}`;
   $('focus').textContent = head + `　・${acc}`;
   document.querySelectorAll('#acc button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.a===cfg.accent)));
-  $('sentence').textContent = s ? s[0] : '下に英文を入力してください';
+  $('sentence').textContent = s ? s[0] : (c.id==='dr' ? '下で練習する音を選んでください' : '下に英文を入力してください');
   $('ja').textContent = s ? (s[1] || '') : '';
   showIPA(s ? s[0] : '');
   $('btnRec').disabled = !s;
   $('setupNote').classList.toggle('hidden', configured());
   $('btnDemo').classList.toggle('hidden', configured());
+  if(c.id==='dr') renderDrillBox();
   prepAudio();
 }
 $('cats').addEventListener('click', e=>{
@@ -404,6 +433,7 @@ $('btnUseCustom').onclick = ()=>{
 $('acc').addEventListener('click', e=>{
   const b = e.target.closest('button[data-a]'); if(!b || b.dataset.a===cfg.accent) return;
   cfg.accent = b.dataset.a; store.set('cfg', cfg);
+  buildDrill().then(()=>{ renderSentence(); });
   renderSentence(); hideReport(); renderWeak(); fillVoices();
 });
 
@@ -417,8 +447,8 @@ function fillVoices(){
   $('voiceSel').innerHTML = vs.length ? vs.map(v=>`<option ${v.name===cfg.voice?'selected':''}>${esc(v.name)}</option>`).join('') : '<option value="">標準の英語音声</option>';
 }
 if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = fillVoices; fillVoices(); }
-function speakTTS(rate){
-  const s = cur(); if(!s || !('speechSynthesis' in window)) return;
+function speakTTS(rate, text){
+  const s = text ? [text] : cur(); if(!s || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(s[0]);
   u.lang = cfg.accent; u.rate = rate;
@@ -470,24 +500,23 @@ function playUrl(url, rate){
   player.preservesPitch = true; player.webkitPreservesPitch = true;
   return player.play();
 }
-async function playModel(rate){
-  const s = cur(); if(!s) return;
+async function playModel(rate, text){
+  const main = cur() && cur()[0];
+  text = text || main; if(!text) return;
   if('speechSynthesis' in window) speechSynthesis.cancel();
-  const k = akey(s[0]);
-  if(ready.key === k && ready.url){ playUrl(ready.url, rate).catch(()=>speakTTS(rate)); return; }
-  if(configured()){
-    status('お手本の音声を作成中…（この文は次から保存済みの音声を使います）');
-    try{
-      const blob = await synth(s[0]);
-      await idbPut(VOICE[cfg.accent] + '|' + s[0], blob);
-      if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url);
-      ready = {key:k, url:URL.createObjectURL(blob)};
-      status('');
-      try{ await playUrl(ready.url, rate); }catch(e){ status('準備できました。もう一度「お手本」を押してください'); }
-      return;
-    }catch(e){ status(''); }
+  const k = akey(text), isMain = text === main;
+  if(ready.key === k && ready.url){ playUrl(ready.url, rate).catch(()=>speakTTS(rate, text)); return; }
+  let url = audioIdx[k] ? 'audio/' + audioIdx[k] : null;
+  if(!url){ const blob = await idbGet(VOICE[cfg.accent] + '|' + text); if(blob) url = URL.createObjectURL(blob); }
+  if(!url && configured()){
+    status('お手本の音声を作成中…（次からは保存済みの音声を使います）');
+    try{ const blob = await synth(text); await idbPut(VOICE[cfg.accent] + '|' + text, blob); url = URL.createObjectURL(blob); }
+    catch(e){}
+    status('');
   }
-  speakTTS(rate);
+  if(!url){ speakTTS(rate, text); return; }
+  if(isMain){ if(ready.url && ready.url.startsWith('blob:')) URL.revokeObjectURL(ready.url); ready = {key:k, url}; }
+  try{ await playUrl(url, rate); }catch(e){ status('準備できました。もう一度押してください'); }
 }
 $('btnPlay').onclick = ()=>playModel(1);
 $('btnSlow').onclick = ()=>playModel(0.75);
@@ -788,6 +817,7 @@ function show(r){
   $('tips').innerHTML = buildTips(r).map(t=>`<div class="tip ${t.minor?'minor':''}"><h3>${esc(t.head)}</h3><p>${esc(t.body)}</p></div>`).join('');
   $('btnMine').disabled = !mineUrl;
   $('copyMsg').textContent = '';
+  showDrillResult(r);
   saveHist(r);
   renderWeak(); renderCats(); renderSentence();
   $('report').scrollIntoView({behavior:'smooth', block:'start'});
@@ -837,17 +867,184 @@ function saveHist(r){
   const h = store.get('hist', []);
   h.push({t: Date.now(), a: cfg.accent, s: r.text, total: Math.round(r.total), nat: r.nat, ph: r.words.flatMap(w=>w.ph.map(p=>[p.p, Math.round(p.score)]))});
   store.set('hist', h.slice(-300));
+  recordObs(r);
+}
+// ---------- sound analysis ----------
+// Every scored sound is kept with its surroundings (sounds before/after, place in the word),
+// so a sound that is fine on its own but breaks in some combinations (e.g. R after a consonant) shows up.
+const VSET = new Set(['i','ɪ','eɪ','ɛ','æ','ɑ','ʌ','ɔ','oʊ','ʊ','u','ə','ɚ','ɝ','aɪ','aʊ','ɔɪ']);
+const isVow = p => VSET.has(p);
+const symOf = p => p === 'r0' ? 'r' : p;
+const phTarget = () => isAU() ? 95 : 90;
+const MIN_N = 5;
+function ctxKeys(prev, next, pos){
+  const k = ['pos:' + pos];
+  if(prev && prev !== '#'){ k.push(isVow(prev) ? 'after:V' : 'after:C'); if(!isVow(prev)) k.push('after:' + prev); }
+  if(next && next !== '#'){ k.push(isVow(next) ? 'before:V' : 'before:C'); if(!isVow(next)) k.push('before:' + next); }
+  return k;
+}
+function ctxLabel(p, k){
+  if(!k || k === 'all') return 'すべて';
+  const [t, v] = k.split(':');
+  if(t === 'pos') return {I:'語頭', M:'語中', F:'語末'}[v];
+  if(t === 'after') return v === 'C' ? '子音の直後' : v === 'V' ? '母音の直後' : `/${symOf(v)}${symOf(p)}/ のつながり`;
+  if(t === 'before') return v === 'C' ? '子音の直前' : v === 'V' ? '母音の直前' : `/${symOf(p)}${symOf(v)}/ のつながり`;
+  return k;
+}
+const posOf = (i, n) => i === 0 ? 'I' : i === n - 1 ? 'F' : 'M';
+function matchAt(list, i, k){
+  if(!k || k === 'all') return true;
+  return ctxKeys(i > 0 ? list[i-1] : '#', i < list.length - 1 ? list[i+1] : '#', posOf(i, list.length)).includes(k);
+}
+function recordObs(r){
+  if(r.demo) return;
+  const obs = store.get('obs', []), t = Date.now();
+  r.words.forEach(w=>{
+    const L = w.ph.map(x=>x.p || '?');
+    w.ph.forEach((x, i)=>{
+      if(!x.p) return;
+      obs.push({t, a:cfg.accent, p:x.p, s:Math.round(x.score), w:String(w.w).toLowerCase(),
+        pos:posOf(i, L.length), prev: i ? L[i-1] : '#', next: i < L.length - 1 ? L[i+1] : '#'});
+    });
+  });
+  store.set('obs', obs.slice(-4000));
+}
+function analyze(){
+  const obs = store.get('obs', []).filter(o=>o.a === cfg.accent).slice(-2000);
+  const by = {};
+  for(const o of obs){
+    const e = by[o.p] = by[o.p] || {p:o.p, sc:[], ctx:{}};
+    e.sc.push(o.s);
+    for(const k of ctxKeys(o.prev, o.next, o.pos)){ (e.ctx[k] = e.ctx[k] || {k, sc:[], ws:new Set()}).sc.push(o.s); e.ctx[k].ws.add(o.w); }
+  }
+  const avg = a => a.reduce((x, y)=>x + y, 0) / a.length;
+  return Object.values(by).filter(e=>e.sc.length >= MIN_N).map(e=>{
+    const a = avg(e.sc), recent = e.sc.slice(-10);
+    const weak = Object.values(e.ctx).filter(c=>c.sc.length >= MIN_N && avg(c.sc) <= a - 8)
+      .map(c=>({k:c.k, avg:avg(c.sc), n:c.sc.length, ws:[...c.ws].slice(-3)})).sort((x, y)=>x.avg - y.avg)
+      .filter((c, i, arr)=>arr.findIndex(d=>d.n === c.n && Math.round(d.avg) === Math.round(c.avg)) === i).slice(0, 3);  // same samples = same finding
+    return {p:e.p, avg:a, n:e.sc.length, trend: e.sc.length >= 20 ? avg(recent) - avg(e.sc.slice(0, -10)) : null, weak};
+  }).sort((x, y)=>x.avg - y.avg);
 }
 function renderWeak(){
-  const h = store.get('hist', []).filter(a=>(a.a||'en-US')===cfg.accent).slice(-60);
-  const agg = {};
-  h.forEach(a=>a.ph.forEach(([p,s])=>{ if(p) (agg[p] = agg[p] || []).push(s); }));
-  $('weak').innerHTML = '<p class="muted">練習を重ねると、点数の低い音がここに出ます（同じ音が3回以上出たら集計）。</p>';
-  const rows = Object.entries(agg).filter(([,v])=>v.length>=3)
-    .map(([p,v])=>[p, v.reduce((a,b)=>a+b,0)/v.length, v.length]).sort((a,b)=>a[1]-b[1]).slice(0,5);
-  $('histInfo').textContent = h.length ? `${isAU()?'オーストラリア英語':'アメリカ英語'}・直近${h.length}回の練習から集計` : '';
-  if(!rows.length) return;
-  $('weak').innerHTML = rows.map(([p,avg,n])=>`<div><b>/${esc(p)}/</b><span>${esc(tipFor(p)?tipFor(p)[0]:'')}<span class="muted">（${n}回）</span></span><span>${Math.round(avg)}</span></div>`).join('');
+  const rows = analyze().slice(0, 8);
+  const obsN = store.get('obs', []).filter(o=>o.a === cfg.accent).length;
+  $('histInfo').textContent = obsN ? `${isAU()?'オーストラリア英語':'アメリカ英語'}・これまでに採点した音 ${obsN}個から集計（条件ごとに${MIN_N}回以上たまったものを表示）` : '';
+  if(!rows.length){ $('weak').innerHTML = '<p class="muted">練習を重ねると、点数の低い音と崩れやすい条件がここに出ます。</p>'; return; }
+  const target = phTarget();
+  $('weak').className = 'an';
+  $('weak').innerHTML = rows.map(e=>{
+    const t = tipFor(e.p), tr = e.trend == null ? '' : ` <span class="muted">${e.trend >= 0 ? '↑' : '↓'}${Math.abs(Math.round(e.trend))}</span>`;
+    const ctx = e.weak.map(c=>`<button class="lo" data-p="${esc(e.p)}" data-k="${esc(c.k)}">${esc(ctxLabel(e.p, c.k))} ${Math.round(c.avg)}（${c.n}回）<span class="muted"> ${esc(c.ws.join(', '))}</span></button>`).join('');
+    return `<article><header><b>/${esc(symOf(e.p))}/</b><span>${esc(t ? t[0] : '')}<br><span class="muted">平均 ${Math.round(e.avg)}${e.avg >= target ? '（目安クリア）' : `（目安 ${target}）`}・${e.n}回</span>${tr}</span><button data-p="${esc(e.p)}" data-k="all">特訓</button></header>`
+      + (ctx ? `<div class="ctx">${ctx}</div>` : '') + '</article>';
+  }).join('');
+}
+$('weak').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-p]'); if(!b) return;
+  startDrill(b.dataset.p, b.dataset.k);
+});
+
+// ---------- sound drills ----------
+// Minimal pairs for sounds Japanese speakers often merge: [word with the sound, contrast word, contrast sound]
+const MP = {
+  'ɹ':[['right','light','l'],['read','lead','l'],['rock','lock','l'],['grass','glass','l'],['fry','fly','l'],['pray','play','l'],['crowd','cloud','l'],['wrong','long','l']],
+  'l':[['light','right','ɹ'],['lead','read','ɹ'],['lock','rock','ɹ'],['glass','grass','ɹ'],['fly','fry','ɹ'],['play','pray','ɹ'],['cloud','crowd','ɹ'],['collect','correct','ɹ']],
+  'θ':[['think','sink','s'],['thick','sick','s'],['thank','sank','s'],['path','pass','s'],['mouth','mouse','s'],['three','tree','t'],['thin','tin','t'],['faith','face','s']],
+  'ð':[['they','day','d'],['then','den','d'],['though','dough','d'],['there','dare','d'],['breathe','breeze','z'],['clothe','close','z']],
+  'v':[['very','berry','b'],['vest','best','b'],['van','ban','b'],['vote','boat','b'],['vet','bet','b'],['curve','curb','b'],['vine','fine','f'],['leave','leaf','f']],
+  'f':[['fold','hold','h'],['fear','hear','h'],['feel','heel','h'],['fit','hit','h'],['fall','hall','h'],['food','hood','h'],['fan','van','v']],
+  'æ':[['cat','cut','ʌ'],['hat','hut','ʌ'],['bag','bug','ʌ'],['cap','cup','ʌ'],['ran','run','ʌ'],['match','much','ʌ'],['bat','but','ʌ'],['fan','fun','ʌ']],
+  'ʌ':[['cut','cat','æ'],['hut','hot','ɑ'],['cup','cap','æ'],['luck','lock','ɑ'],['duck','dock','ɑ'],['nut','not','ɑ'],['bug','bag','æ']],
+  'ɑ':[['hot','hut','ʌ'],['cop','cup','ʌ'],['lock','luck','ʌ'],['dock','duck','ʌ'],['not','nut','ʌ']],
+  'ɪ':[['ship','sheep','i'],['live','leave','i'],['fill','feel','i'],['sit','seat','i'],['bit','beat','i'],['hit','heat','i']],
+  'i':[['sheep','ship','ɪ'],['leave','live','ɪ'],['feel','fill','ɪ'],['seat','sit','ɪ'],['beat','bit','ɪ'],['heat','hit','ɪ']],
+  'ʊ':[['full','fool','u'],['pull','pool','u'],['look','luke','u']],
+  'u':[['fool','full','ʊ'],['pool','pull','ʊ']],
+  'ɝ':[['bird','bud','ʌ'],['hurt','hut','ʌ'],['work','walk','ɔ'],['turn','ton','ʌ'],['girl','gull','ʌ'],['first','fast','æ']],
+  's':[['seat','sheet','ʃ'],['sell','shell','ʃ'],['save','shave','ʃ'],['sign','shine','ʃ'],['sea','she','ʃ']],
+  'ʃ':[['sheet','seat','s'],['shell','sell','s'],['shave','save','s'],['she','sea','s']],
+  'z':[['zoo','sue','s'],['zip','sip','s'],['rise','rice','s'],['eyes','ice','s'],['buzz','bus','s']],
+  'ŋ':[['sing','sin','n'],['thing','thin','n'],['rang','ran','n'],['king','kin','n'],['wing','win','n']],
+  'eɪ':[['late','let','ɛ'],['pain','pen','ɛ'],['wait','wet','ɛ'],['sale','sell','ɛ']],
+  'oʊ':[['coat','caught','ɔ'],['low','law','ɔ'],['boat','bought','ɔ']]
+};
+let drillT = store.get('drillT', null);   // {p, k}
+const dkey = () => drillT ? `${cfg.accent}|${drillT.p}|${drillT.k}` : '';
+const shuffle = a => { for(let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function buildDrill(){
+  const c = CATS.find(c=>c.id === 'dr'); if(!c) return;
+  c.s = [];
+  if(!drillT) return;
+  const lex = await lexicon(), au = isAU(), {p, k} = drillT;
+  const has = w => { const L = lexPhones(lex, w, au); return !!L && L.some((x, i)=>x === p && matchAt(L, i, k)); };
+  const label = ctxLabel(p, k);
+  const used = new Set();
+  for(const [w, o, os] of (MP[p] || [])){
+    if(c.s.length >= 4) break;
+    if(has(w)){ c.s.push([w, `ペア：${o}（/${symOf(os)}/）と聞き比べ`, {pair:o}]); used.add(w); }
+  }
+  const cand = [];
+  for(const w of Object.keys(lex)){
+    if(cand.length >= 80) break;
+    if(w.length < 3 || w.length > 9 || w.includes("'") || used.has(w)) continue;
+    if(has(w)) cand.push(w);
+  }
+  shuffle(cand.slice(0, 80)).slice(0, 8).forEach(w=>{ c.s.push([w, `/${symOf(p)}/（${label}）を含む単語`]); used.add(w); });
+  const sents = CATS.filter(x=>x.level || ['lr','th','vb','vw','er','lk','in','wk','dy'].includes(x.id)).flatMap(x=>x.s)
+    .filter(r=>(r[0].match(/[A-Za-z’']+/g) || []).some(has));
+  shuffle([...new Map(sents.map(r=>[r[0], r])).values()]).slice(0, 4).forEach(r=>c.s.push([r[0], r[1] || '']));
+}
+async function startDrill(p, k){
+  drillT = {p, k: k || 'all'}; store.set('drillT', drillT);
+  catId = 'dr'; idx = 0; store.set('cat', catId); store.set('idx', 0);
+  await buildDrill();
+  renderCats(); renderSentence(); hideReport();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function drillStats(){
+  const h = (store.get('drill', {})[dkey()] || []).slice(-8), t = phTarget();
+  const avg = h.length ? h.reduce((a, b)=>a + b, 0) / h.length : null;
+  const ok = h.filter(x=>x >= t).length;
+  return {h, avg, ok, done: h.length >= 8 && avg >= t && ok >= 6};
+}
+function renderDrillBox(){
+  const sounds = [...new Set([...(drillT ? [drillT.p] : []), ...analyze().map(e=>e.p), ...Object.keys(MP), ...Object.keys(TIP), ...(isAU() ? ['r0'] : [])])];
+  $('drSound').innerHTML = (drillT ? '' : '<option value="">選んでください</option>') +
+    sounds.map(p=>`<option value="${esc(p)}" ${drillT && drillT.p === p ? 'selected' : ''}>/${esc(symOf(p))}/ ${esc(tipFor(p) ? tipFor(p)[0] : '')}</option>`).join('');
+  const base = ['all','pos:I','pos:M','pos:F','after:C','before:C','after:V','before:V'];
+  const extra = drillT ? (analyze().find(e=>e.p === drillT.p) || {weak:[]}).weak.map(c=>c.k) : [];
+  const ks = [...new Set([...base, ...extra, ...(drillT ? [drillT.k] : [])])];
+  $('drCtx').innerHTML = ks.map(k=>`<option value="${esc(k)}" ${drillT && drillT.k === k ? 'selected' : ''}>${esc(ctxLabel(drillT ? drillT.p : '', k))}</option>`).join('');
+  const t = drillT && tipFor(drillT.p);
+  $('drillTip').textContent = t ? `コツ：${t[1]}` : '苦手な音と条件を選ぶと、その音を含む単語とペアの単語で集中練習できます。';
+  const s = cur(), pair = s && s[2] && s[2].pair;
+  $('btnPair').classList.toggle('hidden', !pair);
+  if(pair) $('btnPair').textContent = `ペアの単語「${pair}」を聞く`;
+  if(drillT){
+    const st = drillStats(), tg = phTarget();
+    $('drillProg').textContent = st.done ? `習得！ 直近8回の平均 ${Math.round(st.avg)}点（目安 ${tg}）` :
+      st.h.length ? `直近${st.h.length}回：平均 ${Math.round(st.avg)}点・目安${tg}点以上 ${st.ok}/${st.h.length}回（8回中6回で習得）` : `目安：この音が${tg}点以上を8回中6回`;
+  } else $('drillProg').textContent = '';
+  if(drillT && !cat().s.length) $('sentence').textContent = 'この条件に合う単語が見つかりませんでした。条件を変えてください';
+}
+$('drSound').onchange = ()=>{ if($('drSound').value) startDrill($('drSound').value, 'all'); };
+$('drCtx').onchange = ()=>{ if(drillT) startDrill(drillT.p, $('drCtx').value); };
+$('btnDrillNew').onclick = ()=>{ if(drillT) startDrill(drillT.p, drillT.k); };
+$('btnPair').onclick = ()=>{ const s = cur(); if(s && s[2] && s[2].pair) playModel(1, s[2].pair); };
+function showDrillResult(r){
+  const box = $('drillRes');
+  if(catId !== 'dr' || !drillT){ box.innerHTML = ''; return; }
+  const {p, k} = drillT;
+  let sc = [];
+  for(const w of r.words){ const L = w.ph.map(x=>x.p || '?'); w.ph.forEach((x, i)=>{ if(x.p === p && matchAt(L, i, k)) sc.push(x.score); }); }
+  if(!sc.length) for(const w of r.words) w.ph.forEach(x=>{ if(x.p === p) sc.push(x.score); });
+  if(!sc.length){ box.innerHTML = `<div class="drres">対象の音 /${esc(symOf(p))}/ を採点結果から見つけられませんでした<small>読み飛ばしたか、別の単語として聞き取られた可能性があります。</small></div>`; return; }
+  const v = Math.round(sc.reduce((a, b)=>a + b, 0) / sc.length);
+  if(!r.demo){ const all = store.get('drill', {}); all[dkey()] = [...(all[dkey()] || []), v].slice(-20); store.set('drill', all); }
+  const st = drillStats(), tg = phTarget();
+  box.innerHTML = `<div class="drres">対象の音 /${esc(symOf(p))}/（${esc(ctxLabel(p, k))}）：${v}点　<span style="font-weight:500">目安 ${tg}</span>`
+    + `<small>${st.done ? '習得！ 次の苦手な音へ進みましょう。' : st.h.length ? `直近${st.h.length}回の平均 ${Math.round(st.avg)}点・目安以上 ${st.ok}/${st.h.length}回` : 'デモの結果は記録されません'}</small></div>`;
 }
 
 // ---------- demo ----------
@@ -890,18 +1087,20 @@ $('btnTest').onclick = async ()=>{
   try{ const SDK = await loadSdk(); await speechConfig(SDK); $('testMsg').textContent = tok ? 'キーとリージョンOK。採点できる状態です。' : '事前確認はできませんでした（最初の採点で確認されます）'; }
   catch(e){ $('testMsg').textContent = e.message; cfg = prev; }
 };
-$('btnClearHist').onclick = ()=>{ store.set('hist', []); $('weak').innerHTML = '<p class="muted">履歴を消しました。</p>'; $('histInfo').textContent=''; };
+$('btnClearHist').onclick = ()=>{ store.set('hist', []); store.set('obs', []); store.set('drill', {}); $('weak').innerHTML = '<p class="muted">履歴を消しました。</p>'; $('histInfo').textContent=''; };
 
 // ---------- boot ----------
 (async()=>{
   try{
     const data = await (await fetch('sentences.json', {cache:'no-cache'})).json();
     DIARY_SEED = data.diary || [];
-    CATS = [...data.levels.map(l=>({...l, level:true})), ...data.themes, {id:'dy', name:'日記カード', s:[]}, {id:'my', name:'自分の文', s:[]}];
+    CATS = [...data.levels.map(l=>({...l, level:true})), {id:'dr', name:'音の特訓', s:[]}, ...data.themes, {id:'dy', name:'日記カード', s:[]}, {id:'my', name:'自分の文', s:[]}];
   }catch(e){}
   try{ audioIdx = await (await fetch('audio/index.json', {cache:'no-cache'})).json(); }catch(e){ audioIdx = {}; }
   CATS.find(c=>c.id==='my').s = store.get('mine', []);
   CATS.find(c=>c.id==='dy').s = store.get('diary', null) || DIARY_SEED;
+  if(!CATS.find(c=>c.id==='dr')) CATS.unshift({id:'dr', name:'音の特訓', s:[]});
+  await buildDrill();
   renderCats(); renderSentence(); renderWeak();
 })();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
